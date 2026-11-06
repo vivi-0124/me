@@ -37,7 +37,7 @@ function run(argv) {
     chrome.activate();
     return;
   }
-  throw new Error("タブが見つかりません（閉じられた可能性があります）");
+  throw new Error("Tab not found (it may have been closed)");
 }
 `;
 

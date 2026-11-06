@@ -1,54 +1,52 @@
 # Kana Retype
 
-英数モードのまま打ってしまったローマ字を、消さずに かなモードで打ち直す拡張機能。
+A Raycast extension to retype accidentally typed romaji text into Japanese Kana without deleting it.
 
 ```
-konnnitiha を選択 → ショートカット → こんにちは（未確定。スペースで漢字に変換できる）
+Select "konnnitiha" -> Trigger shortcut -> "こんにちは" (unconfirmed, ready to convert to Kanji with Space)
 ```
 
-## 使い方
+## Requirements & Prerequisites
 
-1. 英数モードで打った文字列を選択する
-2. `Retype Selection as Kana` に割り当てたショートカットを押す
-3. 選択範囲が、かなモードで同じキーを打った結果に置き換わる（未確定のまま）
+> [!IMPORTANT]
+> This extension is specifically designed for **macOS Japanese IME** with an **Apple JIS Keyboard** (featuring the dedicated "Kana" [かな] key, key code 104).
 
-## 動作
+- **Keyboard Layout**: Apple JIS Keyboard with dedicated "Kana" key
+- **Input Source**: macOS default Japanese Input Source (Romaji input)
+- **macOS Permissions**:
+  - **System Settings -> Privacy & Security -> Accessibility** -> Raycast (to send keystrokes and read selected text)
+  - **System Settings -> Privacy & Security -> Automation** -> Raycast -> **System Events**
 
-- `getSelectedText` で選択中の文字列を取る
-- System Events で「かな」キー（key code 104）を送り、かなモードに切り替える
-- 選択中の文字列と同じキーを `keystroke` で送る。最初のキーで選択範囲が上書きされる
-- 空白は Space キー（かなモードでは変換）、改行は Return キー（確定）、タブは Tab キーとして送る
+## How to Use
 
-| 状況                                       | 動作                                         |
-| ------------------------------------------ | -------------------------------------------- |
-| 選択が無い                                 | HUD「文字列を選択してください」を出して終了  |
-| 英数字と記号以外（かな・漢字・全角）を含む | HUD で該当文字を知らせて終了。キーは送らない |
-| System Events を操作できない               | HUD で権限の確認を促す                       |
+1. Select text you accidentally typed in English/Alphanumeric mode (e.g., `arigatougozaimasu`).
+2. Run the `Retype Selection as Kana` command (assigning a global hotkey like `⌥⇧K` is recommended).
+3. The selected text is replaced in Japanese Kana mode, remaining unconfirmed so you can hit Space to convert into Kanji or Return to confirm.
 
-## 前提
+## How It Works
 
-- 入力ソースは macOS 標準の日本語入力（ローマ字入力）
-- JIS キーボード（「かな」キーがある）
-- Raycast に次の 2 つを許可する
-  - システム設定 → プライバシーとセキュリティ → **アクセシビリティ** → Raycast
-  - システム設定 → プライバシーとセキュリティ → **オートメーション** → Raycast → System Events
+- Reads the selected text using Raycast's `getSelectedText()`.
+- Sends the "Kana" key (key code 104) via System Events to switch the input mode to Japanese Kana.
+- Retypes the original keys using `keystroke`. The first keystroke overwrites the selected text.
+- Spaces, Returns, and Tabs are preserved accordingly.
 
-## 対象外
+| Scenario | Behavior |
+| --- | --- |
+| No text selected | Shows HUD: "Please select text" |
+| Contains non-typable characters (full-width, kana, kanji) | Shows HUD warning without sending keystrokes |
+| Permission missing | Shows HUD prompting to grant Accessibility / Automation permissions |
 
-- 選択していない文字列を自動で選択すること
-- 漢字への変換・確定の自動化
-- ターミナル（選択が入力欄の編集範囲ではないので上書きされず、元の文字が残る）
+## Limitations
 
-## 開発
+- Only ASCII characters and symbols are supported for retyping.
+- Terminal emulators that do not overwrite selection on typing are not supported.
 
-```bash
-npm install
-npm run dev
-npm run lint
-npm run build
-```
+---
 
-| パス                    | 役割                                              |
-| ----------------------- | ------------------------------------------------- |
-| `src/retype-as-kana.ts` | コマンド本体（選択の取得・チェック・キー送信）    |
-| `src/lib/keys.ts`       | 打てない文字の検出と、送るキーの AppleScript 生成 |
+## 使い方（日本語）
+
+英数モードのまま打ってしまったローマ字を、消さずに かなモードで打ち直す拡張機能です。
+
+1. 英数モードで打った文字列（例: `konnnitiha`）を選択する
+2. `Retype Selection as Kana`（ホットキー推奨）を実行する
+3. かなモードで同じキーが打ち直され、未確定の状態で残ります（スペースキーですぐ漢字変換できます）

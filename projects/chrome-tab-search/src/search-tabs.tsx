@@ -17,11 +17,11 @@ export default function Command() {
     isLoading,
     revalidate,
   } = useCachedPromise(listTabs, [], {
-    failureToastOptions: { title: "タブを取得できませんでした" },
+    failureToastOptions: { title: "Failed to load tabs" },
   });
   const [query, setQuery] = useState("");
 
-  // 日本語は単語に区切れないので、タイトルと URL の部分一致で絞り込む
+  // Filter by matching title and url across space-separated query words
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const visible = tabs.filter((tab) => {
     const haystack = `${tab.title}\n${tab.url}`.toLowerCase();
@@ -34,18 +34,15 @@ export default function Command() {
       await closeMainWindow();
       await popToRoot({ clearSearchBar: true });
     } catch (error) {
-      await showFailureToast(error, { title: "タブを開けませんでした" });
+      await showFailureToast(error, { title: "Failed to switch tab" });
       revalidate();
     }
   }
 
   return (
-    <List isLoading={isLoading} filtering={false} onSearchTextChange={setQuery} searchBarPlaceholder="タブを検索">
+    <List isLoading={isLoading} filtering={false} onSearchTextChange={setQuery} searchBarPlaceholder="Search tabs...">
       {!isLoading && (
-        <List.EmptyView
-          icon={Icon.MagnifyingGlass}
-          title={tabs.length === 0 ? "開いているタブがありません" : "一致するタブがありません"}
-        />
+        <List.EmptyView icon={Icon.MagnifyingGlass} title={tabs.length === 0 ? "No open tabs" : "No matching tabs"} />
       )}
       {visible.map((tab) => (
         <List.Item
@@ -53,7 +50,7 @@ export default function Command() {
           title={tab.title || tab.url}
           subtitle={hostname(tab.url)}
           icon={getFavicon(tab.url, { fallback: Icon.Globe })}
-          accessories={[{ text: `ウィンドウ ${tab.windowNumber}` }]}
+          accessories={[{ text: `Window ${tab.windowNumber}` }]}
           actions={
             <ActionPanel>
               <Action title="Switch to Tab" icon={Icon.Switch} onAction={() => onSwitch(tab)} />
