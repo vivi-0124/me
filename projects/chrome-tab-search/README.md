@@ -1,29 +1,33 @@
 # Chrome Tab Search
 
-Chrome で開いているタブを、ウィンドウをまたいで検索して切り替える Raycast 拡張機能。
+A fast Raycast extension to search and switch Google Chrome tabs across all open windows.
 
-## 使い方
+## Features
 
-1. Raycast で `Search Chrome Tabs` を実行する
-2. 文字を打って絞り込む（タイトルと URL の部分一致。スペース区切りで AND 検索）
-3. `↵` でそのタブに切り替える
+- **Cross-Window Tab Search**: Quickly find any open Chrome tab across multiple windows.
+- **Instant Switch**: Hit `↵` (Enter) to bring the tab and its window directly into focus.
+- **Fast & Lightweight**: Built using macOS JavaScript for Automation (JXA) with optimized batch queries.
+- **Search Filtering**: Filter by title or URL with space-separated keywords.
 
-ホットキーを割り当てると、すぐに呼び出せる。
+## How to Use
 
-## 権限
+1. Run the `Search Chrome Tabs` command in Raycast (assigning a hotkey is recommended).
+2. Type to filter open tabs by title or URL.
+3. Press `↵` (Enter) to switch to the selected tab.
 
-初回実行時に「Raycast が Google Chrome を制御」する許可を求められるので、許可する。拒否した場合は、システム設定 → プライバシーとセキュリティ → オートメーション で Raycast の Google Chrome をオンにする。
+## Permissions
 
-## 開発
+On first run, macOS will prompt you to allow Raycast to control Google Chrome.
+If you accidentally denied permission:
+1. Open **System Settings -> Privacy & Security -> Automation**.
+2. Enable **Google Chrome** under **Raycast**.
 
-```bash
-npm install
-npm run dev
-npm run lint
-npm run build
-```
+---
 
-| パス                  | 役割                                       |
-| --------------------- | ------------------------------------------ |
-| `src/search-tabs.tsx` | コマンドの画面（一覧・絞り込み・切り替え） |
-| `src/lib/chrome.ts`   | JXA による Chrome のタブ取得と切り替え     |
+## 使い方（日本語）
+
+Google Chrome で開いているすべてのウィンドウのタブを横断検索し、一瞬で切り替える Raycast 拡張機能です。
+
+1. Raycast で `Search Chrome Tabs` を起動（ショートカットキー設定推奨）
+2. キーワードを入力してタブを絞り込み
+3. `Enter` キーでそのタブとウィンドウに切り替え

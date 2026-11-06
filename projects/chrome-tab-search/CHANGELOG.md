@@ -1,5 +1,5 @@
 # Chrome Tab Search Changelog
 
-## [Initial Version] - 2026-11-06
+## [Initial Version] - {PR_MERGE_DATE}
 
-- Chrome のタブをウィンドウ横断で検索して切り替える `Search Chrome Tabs` を追加した
+- Search open tabs across all Google Chrome windows and switch to them
