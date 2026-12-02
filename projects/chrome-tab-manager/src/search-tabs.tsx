@@ -135,7 +135,7 @@ export default function Command() {
                 <Action.Open
                   title="Open Saved Tabs"
                   icon={Icon.Tray}
-                  target="raycast://extensions/vivi-1610/chrome-tab-switcher/saved-tabs"
+                  target="raycast://extensions/vivi-1610/chrome-tab-manager/saved-tabs"
                   shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
                 />
               </ActionPanel>

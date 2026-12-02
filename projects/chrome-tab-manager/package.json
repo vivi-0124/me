@@ -1,9 +1,9 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "chrome-tab-switcher",
-  "title": "Chrome Tab Switcher",
+  "name": "chrome-tab-manager",
+  "title": "Chrome Tab Manager",
   "type": "module",
-  "description": "Search and switch Chrome tabs, save tabs for later, close duplicates, and search bookmarks",
+  "description": "Search, save, and tidy up Google Chrome tabs, and search bookmarks",
   "icon": "extension-icon.png",
   "author": "vivi-0124",
   "owner": "vivi-1610",

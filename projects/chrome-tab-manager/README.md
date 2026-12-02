@@ -1,6 +1,6 @@
-# Chrome Tab Switcher
+# Chrome Tab Manager
 
-A fast Raycast extension to search and switch Google Chrome tabs across all open windows.
+Search, save, and tidy up Google Chrome tabs from Raycast, and search your Chrome bookmarks.
 
 ![Search for raycast, choose a tab from another window with the arrow keys, and press Return to switch to it](media/chrome-tab-switcher-demo.gif)
 
