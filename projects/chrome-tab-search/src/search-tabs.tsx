@@ -1,15 +1,9 @@
-import { Action, ActionPanel, closeMainWindow, Icon, List, popToRoot } from "@raycast/api";
+import { Action, ActionPanel, closeMainWindow, Icon, Keyboard, List, popToRoot, showToast, Toast } from "@raycast/api";
 import { getFavicon, showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { activateTab, ChromeTab, listTabs } from "./lib/chrome";
-
-function hostname(url: string) {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return url;
-  }
-}
+import { activateTab, ChromeTab, closeTabs, listTabs } from "./lib/chrome";
+import { saveGroup } from "./lib/storage";
+import { hostname, matches } from "./lib/text";
 
 export default function Command() {
   const { data, isLoading, error, revalidate } = useCachedPromise(listTabs, [], {
@@ -20,11 +14,7 @@ export default function Command() {
   const [query, setQuery] = useState("");
 
   // Filter by matching title and url across space-separated query words
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const visible = tabs.filter((tab) => {
-    const haystack = `${tab.title}\n${tab.url}`.toLowerCase();
-    return words.every((w) => haystack.includes(w));
-  });
+  const visible = tabs.filter((tab) => matches(query, tab.title, tab.url));
 
   async function onSwitch(tab: ChromeTab) {
     try {
@@ -33,6 +23,18 @@ export default function Command() {
       await popToRoot({ clearSearchBar: true });
     } catch (error) {
       await showFailureToast(error, { title: "Failed to switch tab" });
+      revalidate();
+    }
+  }
+
+  async function onClose(tab: ChromeTab, save: boolean) {
+    try {
+      if (save) await saveGroup([tab]);
+      await closeTabs([tab.id]);
+      await showToast({ style: Toast.Style.Success, title: save ? "Saved and closed tab" : "Closed tab" });
+    } catch (error) {
+      await showFailureToast(error, { title: "Failed to close tab" });
+    } finally {
       revalidate();
     }
   }
@@ -75,6 +77,19 @@ export default function Command() {
             actions={
               <ActionPanel>
                 <Action title="Switch to Tab" icon={Icon.Switch} onAction={() => onSwitch(tab)} />
+                <Action
+                  title="Save and Close Tab"
+                  icon={Icon.SaveDocument}
+                  shortcut={Keyboard.Shortcut.Common.Save}
+                  onAction={() => onClose(tab, true)}
+                />
+                <Action
+                  title="Close Tab"
+                  icon={Icon.XMarkCircle}
+                  style={Action.Style.Destructive}
+                  shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                  onAction={() => onClose(tab, false)}
+                />
                 {retryAction}
               </ActionPanel>
             }

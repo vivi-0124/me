@@ -10,6 +10,9 @@ A fast Raycast extension to search and switch Google Chrome tabs across all open
 - **Instant Switch**: Hit `↵` (Enter) to bring the tab and its window directly into focus.
 - **Fast & Lightweight**: Built using macOS JavaScript for Automation (JXA) with optimized batch queries.
 - **Search Filtering**: Filter by title or URL with space-separated keywords.
+- **Save Tabs for Later**: `Save and Close Tabs` stores the front window's tabs; reopen them from `Saved Tabs`.
+- **Tidy Up**: `Close Other Tabs` (closed tabs are saved) and `Close Duplicate Tabs`.
+- **Bookmark Search**: `Search Chrome Bookmarks` searches every Chrome profile and switches to the tab if it is already open.
 
 ## How to Use
 

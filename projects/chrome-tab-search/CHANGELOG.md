@@ -1,5 +1,14 @@
 # Chrome Tab Switcher Changelog
 
+## [タブの保管・整理とブックマーク検索] - 2026-12-02
+
+- `Search Chrome Bookmarks` を追加した。全プロファイルのブックマークを検索し、開いているタブがあればそこへ切り替える
+- `Save and Close Tabs` を追加した。前面ウィンドウのタブを保管してから閉じる
+- `Saved Tabs` を追加した。保管したタブを 1 枚ずつ、またはまとめて新しいウィンドウで開き直せる
+- `Close Other Tabs` を追加した。アクティブなタブ以外を保管してから閉じる
+- `Close Duplicate Tabs` を追加した。全ウィンドウで同じ URL のタブを 1 枚にする（`#` 以降の違いは無視）
+- `Search Chrome Tabs` に `Save and Close Tab`（⌘S）と `Close Tab`（⌃X）を追加した
+
 ## [デモ GIF をズーム版に更新] - 2026-11-07
 
 - README のデモ GIF を、ズームを入れたものに差し替えた
