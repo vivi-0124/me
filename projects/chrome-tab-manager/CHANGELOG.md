@@ -1,4 +1,9 @@
-# Chrome Tab Switcher Changelog
+# Chrome Tab Manager Changelog
+
+## [Chrome Tab Manager に改名] - 2026-12-03
+
+- 機能が増えたので、名前を `Chrome Tab Switcher` から `Chrome Tab Manager` に変えた（Store では新しい拡張機能になる）
+- アイコンを、タブ付きのウィンドウと一覧の絵に変えた
 
 ## [タブの保管・整理とブックマーク検索] - 2026-12-02
 
