@@ -1,4 +1,16 @@
-import { Action, ActionPanel, closeMainWindow, Icon, Keyboard, List, popToRoot, showToast, Toast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  closeMainWindow,
+  Icon,
+  Keyboard,
+  launchCommand,
+  LaunchType,
+  List,
+  popToRoot,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { getFavicon, showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { activateTab, ChromeTab, closeTabs, listTabs } from "./lib/chrome";
@@ -132,11 +144,11 @@ export default function Command() {
                   shortcut={{ modifiers: ["ctrl", "shift"], key: "x" }}
                   onAction={() => onCloseOthers(tab)}
                 />
-                <Action.Open
+                <Action
                   title="Open Saved Tabs"
                   icon={Icon.Tray}
-                  target="raycast://extensions/vivi-1610/chrome-tab-manager/saved-tabs"
                   shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
+                  onAction={() => launchCommand({ name: "saved-tabs", type: LaunchType.UserInitiated })}
                 />
               </ActionPanel>
             }
