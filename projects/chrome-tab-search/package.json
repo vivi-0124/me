@@ -29,22 +29,10 @@
       "mode": "view"
     },
     {
-      "name": "save-and-close-tabs",
-      "title": "Save and Close Tabs",
-      "description": "Save all tabs in the front Chrome window and close them",
-      "mode": "no-view"
-    },
-    {
       "name": "saved-tabs",
       "title": "Saved Tabs",
       "description": "Browse saved tabs and open them again",
       "mode": "view"
-    },
-    {
-      "name": "close-other-tabs",
-      "title": "Close Other Tabs",
-      "description": "Close every tab except the active one in the front Chrome window (closed tabs are saved)",
-      "mode": "no-view"
     },
     {
       "name": "close-duplicate-tabs",
