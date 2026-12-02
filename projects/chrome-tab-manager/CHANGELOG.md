@@ -1,5 +1,13 @@
 # Chrome Tab Manager Changelog
 
+## [レビュー指摘の反映] - 2026-12-03
+
+- タブを切り替えたあと、選んだタブになったか確かめるようにした
+- ログイン中のアカウントのブックマーク（AccountBookmarks）も検索するようにした
+- 保管の書き込みが重なっても消えないようにした（前の保管分は自動で移す）
+- 保管して閉じる前にタブを読み直し、表示後に別のページへ移っていてもずれないようにした
+- Save and Close Window のショートカットを ⌘⌥S に変えた
+
 ## [Chrome Tab Manager に改名] - 2026-12-03
 
 - 機能が増えたので、名前を `Chrome Tab Switcher` から `Chrome Tab Manager` に変えた（Store では新しい拡張機能になる）
