@@ -3,7 +3,7 @@ import { getFavicon, showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { activateTab, ChromeTab, closeTabs, listTabs } from "./lib/chrome";
 import { saveGroup } from "./lib/storage";
-import { hostname, matches } from "./lib/text";
+import { hostname, matches, plural } from "./lib/text";
 
 export default function Command() {
   const { data, isLoading, error, revalidate } = useCachedPromise(listTabs, [], {
@@ -27,17 +27,44 @@ export default function Command() {
     }
   }
 
-  async function onClose(tab: ChromeTab, save: boolean) {
+  async function run(task: () => Promise<string>, failureTitle: string) {
     try {
-      if (save) await saveGroup([tab]);
-      await closeTabs([tab.id]);
-      await showToast({ style: Toast.Style.Success, title: save ? "Saved and closed tab" : "Closed tab" });
+      await showToast({ style: Toast.Style.Success, title: await task() });
     } catch (error) {
-      await showFailureToast(error, { title: "Failed to close tab" });
+      await showFailureToast(error, { title: failureTitle });
     } finally {
       revalidate();
     }
   }
+
+  const onClose = (tab: ChromeTab, save: boolean) =>
+    run(async () => {
+      if (save) await saveGroup([tab]);
+      await closeTabs([tab.id]);
+      return save ? "Saved and closed tab" : "Closed tab";
+    }, "Failed to close tab");
+
+  // 選んだタブのウィンドウを丸ごと保管して閉じる。ウィンドウは新しいタブ 1 枚で残す
+  const onSaveWindow = (tab: ChromeTab) =>
+    run(async () => {
+      const windowTabs = tabs.filter((t) => t.windowId === tab.windowId);
+      const saved = await saveGroup(windowTabs);
+      await closeTabs(
+        windowTabs.map((t) => t.id),
+        { keepWindowId: tab.windowId },
+      );
+      return saved > 0 ? `Saved ${plural(saved, "tab")}` : "Nothing to save";
+    }, "Failed to save tabs");
+
+  // 選んだタブ以外の、同じウィンドウのタブを保管してから閉じる
+  const onCloseOthers = (tab: ChromeTab) =>
+    run(async () => {
+      const others = tabs.filter((t) => t.windowId === tab.windowId && t.id !== tab.id);
+      if (others.length === 0) return "No other tabs";
+      await saveGroup(others);
+      const closed = await closeTabs(others.map((t) => t.id));
+      return `Closed ${plural(closed, "tab")} (saved)`;
+    }, "Failed to close tabs");
 
   const retryAction = <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />;
   const skippedTitle = "Some Tabs Could Not Be Loaded";
@@ -77,6 +104,8 @@ export default function Command() {
             actions={
               <ActionPanel>
                 <Action title="Switch to Tab" icon={Icon.Switch} onAction={() => onSwitch(tab)} />
+                {/* 2 番目のアクションが ⌘↵ になる。見出しの「⌘↵ to retry」と合わせる */}
+                {retryAction}
                 <Action
                   title="Save and Close Tab"
                   icon={Icon.SaveDocument}
@@ -90,7 +119,25 @@ export default function Command() {
                   shortcut={{ modifiers: ["ctrl"], key: "x" }}
                   onAction={() => onClose(tab, false)}
                 />
-                {retryAction}
+                <Action
+                  title="Save and Close Window"
+                  icon={Icon.SaveDocument}
+                  shortcut={Keyboard.Shortcut.Common.Duplicate}
+                  onAction={() => onSaveWindow(tab)}
+                />
+                <Action
+                  title="Close Other Tabs"
+                  icon={Icon.XMarkCircle}
+                  style={Action.Style.Destructive}
+                  shortcut={{ modifiers: ["ctrl", "shift"], key: "x" }}
+                  onAction={() => onCloseOthers(tab)}
+                />
+                <Action.Open
+                  title="Open Saved Tabs"
+                  icon={Icon.Tray}
+                  target="raycast://extensions/vivi-1610/chrome-tab-switcher/saved-tabs"
+                  shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
+                />
               </ActionPanel>
             }
           />

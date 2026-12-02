@@ -3,11 +3,13 @@
 ## [タブの保管・整理とブックマーク検索] - 2026-12-02
 
 - `Search Chrome Bookmarks` を追加した。全プロファイルのブックマークを検索し、開いているタブがあればそこへ切り替える
-- `Save and Close Tabs` を追加した。前面ウィンドウのタブを保管してから閉じる
 - `Saved Tabs` を追加した。保管したタブを 1 枚ずつ、またはまとめて新しいウィンドウで開き直せる
-- `Close Other Tabs` を追加した。アクティブなタブ以外を保管してから閉じる
 - `Close Duplicate Tabs` を追加した。全ウィンドウで同じ URL のタブを 1 枚にする（`#` 以降の違いは無視）
-- `Search Chrome Tabs` に `Save and Close Tab`（⌘S）と `Close Tab`（⌃X）を追加した
+- `Search Chrome Tabs` の ⌘K に次を追加した。対象は選んだタブとそのウィンドウ
+  - `Save and Close Tab`（⌘S）/ `Close Tab`（⌃X）
+  - `Save and Close Window`（⌘⇧S）: ウィンドウのタブを保管して閉じる
+  - `Close Other Tabs`（⌃⇧X）: ほかのタブを保管してから閉じる
+  - `Open Saved Tabs`（⌘⇧T）
 
 ## [デモ GIF をズーム版に更新] - 2026-11-07
 

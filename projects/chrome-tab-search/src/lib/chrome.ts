@@ -6,6 +6,7 @@ export type ChromeTab = {
   url: string;
   /** 前面から数えたウィンドウの番号（1 始まり） */
   windowNumber: number;
+  windowId: string;
 };
 
 export type TabList = {
@@ -28,6 +29,13 @@ function run() {
     const window = windows[index];
     const windowNumber = index + 1;
     let windowTabs = null;
+    let windowId;
+    try {
+      windowId = String(window.id());
+    } catch (error) {
+      skippedWindowCount++;
+      continue;
+    }
     for (let attempt = 0; attempt < 3; attempt++) {
       // 読み取り中にウィンドウが閉じられてもエラーになるので、他のウィンドウの結果は残す
       try {
@@ -46,6 +54,7 @@ function run() {
             title: titles[i],
             url: urls[i],
             windowNumber: windowNumber,
+            windowId: windowId,
           }));
           break;
         }
@@ -115,7 +124,13 @@ function run() {
         return JSON.stringify({
           windowId: String(window.id()),
           activeTabId: activeTabId,
-          tabs: initialIds.map((id, i) => ({ id: id, title: titles[i], url: urls[i], windowNumber: 1 })),
+          tabs: initialIds.map((id, i) => ({
+            id: id,
+            title: titles[i],
+            url: urls[i],
+            windowNumber: 1,
+            windowId: String(window.id()),
+          })),
         });
       }
     } catch (error) {

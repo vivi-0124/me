@@ -73,7 +73,9 @@ export default function Command() {
       <List.EmptyView
         icon={Icon.Tray}
         title={groups.length === 0 ? "No saved tabs" : "No matching tabs"}
-        description={groups.length === 0 ? "Run Save and Close Tabs to save tabs here." : undefined}
+        description={
+          groups.length === 0 ? "In Search Chrome Tabs, press ⌘K and choose Save and Close Window." : undefined
+        }
       />
       {groups.map((group) => {
         const visible = group.tabs.filter((tab) => matches(query, tab.title, tab.url));
