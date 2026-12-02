@@ -1,3 +1,4 @@
+import { runAppleScript } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -25,7 +26,7 @@ async function listProfiles(): Promise<{ dir: string; name: string }[]> {
     return Object.entries(cache).map(([dir, info]) => ({ dir, name: info.name ?? dir }));
   } catch (error) {
     // 読めない理由が権限なら、Default を試しても同じなのでそのまま伝える
-    if (isPermissionError(error)) throw permissionError();
+    if (isPermissionError(error)) throw error;
     return [{ dir: "Default", name: "Default" }];
   }
 }
@@ -35,10 +36,45 @@ function isPermissionError(error: unknown) {
   return code === "EPERM" || code === "EACCES";
 }
 
-function permissionError() {
-  return new Error(
-    "Raycast is not allowed to read Chrome's bookmarks. Turn on Raycast in System Settings → Privacy & Security → Full Disk Access, then quit and reopen Raycast.",
+export const FULL_DISK_ACCESS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
+
+// フルディスクアクセスがなくても使えるよう、タブ検索と同じ Automation 権限で Chrome から読む。
+// Chrome の AppleScript は、いま使っているプロファイルのブックマークしか返さない
+const LIST_BOOKMARKS = `
+function run() {
+  const chrome = Application("Google Chrome");
+  if (!chrome.running()) throw new Error("Open Google Chrome, then try again");
+  const out = [];
+  function walk(folder, path) {
+    const items = folder.bookmarkItems;
+    const ids = items.id();
+    const titles = items.title();
+    const urls = items.url();
+    ids.forEach((id, i) => out.push({ id: String(id), title: titles[i], url: urls[i], folder: path.join(" / ") }));
+    const subs = folder.bookmarkFolders();
+    const names = folder.bookmarkFolders.title();
+    subs.forEach((sub, i) => walk(sub, path.concat([names[i]])));
+  }
+  const roots = chrome.bookmarkFolders();
+  const rootNames = chrome.bookmarkFolders.title();
+  roots.forEach((root, i) => walk(root, [rootNames[i]]));
+  return JSON.stringify(out);
+}
+`;
+
+async function listBookmarksFromChrome(): Promise<BookmarkList> {
+  const items: { id: string; title: string; url: string; folder: string }[] = JSON.parse(
+    await runAppleScript(LIST_BOOKMARKS, { language: "JavaScript", timeout: 30000 }),
   );
+  const bookmarks = items.map((item) => ({
+    key: `chrome:${item.id}`,
+    title: item.title,
+    url: item.url,
+    folder: item.folder,
+    profileDir: "",
+    profileName: "",
+  }));
+  return { bookmarks, profileCount: 1, limited: true };
 }
 
 function walk(node: Node, path: string[], out: Bookmark[], profile: { dir: string; name: string }) {
@@ -56,9 +92,23 @@ function walk(node: Node, path: string[], out: Bookmark[], profile: { dir: strin
   for (const child of node.children ?? []) walk(child, [...path, node.name], out, profile);
 }
 
-export type BookmarkList = { bookmarks: Bookmark[]; profileCount: number };
+export type BookmarkList = {
+  bookmarks: Bookmark[];
+  profileCount: number;
+  /** フルディスクアクセスがなく、いま使っているプロファイルしか読めていない */
+  limited: boolean;
+};
 
 export async function listBookmarks(): Promise<BookmarkList> {
+  try {
+    return await listBookmarksFromFiles();
+  } catch (error) {
+    if (isPermissionError(error)) return listBookmarksFromChrome();
+    throw error;
+  }
+}
+
+async function listBookmarksFromFiles(): Promise<BookmarkList> {
   const profiles = await listProfiles();
   const bookmarks: Bookmark[] = [];
   let profileCount = 0;
@@ -79,13 +129,15 @@ export async function listBookmarks(): Promise<BookmarkList> {
       }
     }
   }
-  if (profileCount === 0 && firstError) {
-    throw isPermissionError(firstError) ? permissionError() : firstError;
-  }
-  return { bookmarks, profileCount };
+  if (profileCount === 0 && firstError) throw firstError;
+  return { bookmarks, profileCount, limited: false };
 }
 
 /** ブックマークのプロファイルで開く。Chrome が起動中なら既存のプロセスに新しいタブとして渡される */
 export async function openInProfile(url: string, profileDir: string) {
+  if (!profileDir) {
+    await promisify(execFile)("open", ["-a", "Google Chrome", url]);
+    return;
+  }
   await promisify(execFile)("open", ["-na", "Google Chrome", "--args", `--profile-directory=${profileDir}`, url]);
 }

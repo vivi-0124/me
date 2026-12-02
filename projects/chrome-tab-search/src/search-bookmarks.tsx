@@ -1,7 +1,7 @@
 import { Action, ActionPanel, closeMainWindow, Icon, Keyboard, List, popToRoot } from "@raycast/api";
 import { getFavicon, showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { Bookmark, listBookmarks, openInProfile } from "./lib/bookmarks";
+import { Bookmark, FULL_DISK_ACCESS_URL, listBookmarks, openInProfile } from "./lib/bookmarks";
 import { activateTab, listTabs } from "./lib/chrome";
 import { hostname, matches } from "./lib/text";
 
@@ -14,6 +14,17 @@ export default function Command() {
   });
   const bookmarks = data?.bookmarks ?? [];
   const showProfile = (data?.profileCount ?? 0) > 1;
+  const limited = data?.limited ?? false;
+
+  // 許可したあと Reload で読み直せば、全プロファイルが出る
+  const allowAction = (
+    <Action.Open
+      title="Allow All Chrome Profiles"
+      icon={Icon.Lock}
+      target={FULL_DISK_ACCESS_URL}
+      shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+    />
+  );
   const [query, setQuery] = useState("");
 
   const filtered = bookmarks.filter((b) => matches(query, b.title, b.url, b.folder));
@@ -48,6 +59,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              {allowAction}
             </ActionPanel>
           }
         />
@@ -57,7 +69,16 @@ export default function Command() {
           title={bookmarks.length === 0 ? "No bookmarks" : "No matching bookmarks"}
         />
       )}
-      <List.Section subtitle={filtered.length > MAX_ITEMS ? `Showing ${MAX_ITEMS} of ${filtered.length}` : undefined}>
+      {/* 案内を行にすると Enter が奪われるので、Section の見出しに出す */}
+      <List.Section
+        title={limited ? "Current Chrome Profile Only" : undefined}
+        subtitle={[
+          limited ? "⌘⇧A to allow all profiles" : undefined,
+          filtered.length > MAX_ITEMS ? `Showing ${MAX_ITEMS} of ${filtered.length}` : undefined,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      >
         {visible.map((bookmark) => (
           <List.Item
             key={bookmark.key}
@@ -78,6 +99,7 @@ export default function Command() {
                   shortcut={Keyboard.Shortcut.Common.Refresh}
                   onAction={revalidate}
                 />
+                {limited ? allowAction : null}
               </ActionPanel>
             }
           />
