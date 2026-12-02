@@ -30,8 +30,8 @@
     },
     {
       "name": "saved-tabs",
-      "title": "Saved Tabs",
-      "description": "Browse saved tabs and open them again",
+      "title": "Search Saved Tabs",
+      "description": "Search saved tabs and open them again",
       "mode": "view"
     },
     {
