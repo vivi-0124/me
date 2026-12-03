@@ -1,5 +1,11 @@
 # Chrome Tab Manager Changelog
 
+## [保管して閉じるコマンドを追加] - 2026-12-03
+
+- `Save and Close Other Tabs` を追加した。全ウィンドウで、いま開いているタブ以外を保管してから閉じる
+- `Save and Close All Tabs` を追加した。全ウィンドウのタブを保管してから閉じ、前面のウィンドウは新しいタブ 1 枚で残す
+- どちらも保管はウィンドウごとに 1 グループにする
+
 ## [検索コマンドを 1 つにまとめた] - 2026-12-03
 
 - `Search Chrome Tabs`、`Search Saved Tabs`、`Search Chrome Bookmarks` を `Search Chrome` 1 つにまとめた
