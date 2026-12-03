@@ -10,15 +10,16 @@ Search, save, and tidy up Google Chrome tabs from Raycast, and search your Chrom
 - **Instant Switch**: Hit `↵` (Enter) to bring the tab and its window directly into focus.
 - **Fast & Lightweight**: Built using macOS JavaScript for Automation (JXA) with optimized batch queries.
 - **Search Filtering**: Filter by title or URL with space-separated keywords.
-- **Save Tabs for Later**: In `Search Chrome Tabs`, press `⌘K` → `Save and Close Window`; reopen them from `Saved Tabs`.
+- **One List, Filtered by Type**: `Search Chrome` shows open tabs, saved tabs, and bookmarks together. Use the dropdown at the top right (`⌘P`) to narrow it to one type; the last choice is remembered.
+- **Save Tabs for Later**: On an open tab, press `⌘K` → `Save and Close Window`; reopen them from the `Saved Tabs` filter (`⌘⇧T`).
 - **Tidy Up**: `⌘K` → `Close Other Tabs` (closed tabs are saved), and the `Close Duplicate Tabs` command.
-- **Bookmark Search**: `Search Chrome Bookmarks` searches every Chrome profile and switches to the tab if it is already open.
+- **Bookmark Search**: The `Bookmarks` filter searches every Chrome profile and switches to the tab if it is already open.
 
 ## How to Use
 
-1. Run the `Search Chrome Tabs` command in Raycast (assigning a hotkey is recommended).
-2. Type to filter open tabs by title or URL.
-3. Use `↑` / `↓` to choose a tab, then press `↵` (Enter) to switch to it.
+1. Run the `Search Chrome` command in Raycast (assigning a hotkey is recommended).
+2. Type to filter by title or URL. Pick `Open Tabs`, `Saved Tabs`, or `Bookmarks` from the dropdown to narrow the list.
+3. Use `↑` / `↓` to choose an item, then press `↵` (Enter) to switch to it or open it.
 
 ## Permissions
 

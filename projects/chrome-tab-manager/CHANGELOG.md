@@ -1,5 +1,12 @@
 # Chrome Tab Manager Changelog
 
+## [検索コマンドを 1 つにまとめた] - 2026-12-03
+
+- `Search Chrome Tabs`、`Search Saved Tabs`、`Search Chrome Bookmarks` を `Search Chrome` 1 つにまとめた
+  - 開いているタブ、保管したタブ、ブックマークを 1 つの一覧に出す
+  - 右上のドロップダウン（⌘P）で `Open Tabs` / `Saved Tabs` / `Bookmarks` に絞り込める。前回の選択を覚える
+- `Open Saved Tabs`（⌘⇧T）は `Show Saved Tabs` に変え、別コマンドを開かずに絞り込みを切り替えるようにした
+
 ## [レビュー指摘の反映] - 2026-12-03
 
 - タブを切り替えたあと、選んだタブになったか確かめるようにした
