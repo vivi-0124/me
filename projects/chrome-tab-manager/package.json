@@ -18,20 +18,8 @@
   "commands": [
     {
       "name": "search-tabs",
-      "title": "Search Chrome Tabs",
-      "description": "Search open tabs across all Chrome windows and switch to them",
-      "mode": "view"
-    },
-    {
-      "name": "search-bookmarks",
-      "title": "Search Chrome Bookmarks",
-      "description": "Search bookmarks in every Chrome profile and open them",
-      "mode": "view"
-    },
-    {
-      "name": "saved-tabs",
-      "title": "Search Saved Tabs",
-      "description": "Search saved tabs and open them again",
+      "title": "Search Chrome",
+      "description": "Search open tabs, saved tabs, and bookmarks in one list, filtered from the dropdown",
       "mode": "view"
     },
     {
