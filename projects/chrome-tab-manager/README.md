@@ -13,6 +13,7 @@ Search, save, and tidy up Google Chrome tabs from Raycast, and search your Chrom
 - **One List, Filtered by Type**: `Search Chrome` shows open tabs, saved tabs, and bookmarks together. Use the dropdown at the top right (`⌘P`) to narrow it to one type; the last choice is remembered.
 - **Save Tabs for Later**: On an open tab, press `⌘K` → `Save and Close Window`; reopen them from the `Saved Tabs` filter (`⌘⇧T`).
 - **Tidy Up**: `⌘K` → `Close Other Tabs` (closed tabs are saved), and the `Close Duplicate Tabs` command.
+- **Save Everything at Once**: `Save and Close Other Tabs` keeps only the current tab; `Save and Close All Tabs` leaves one new tab. Both cover every Chrome window and save each window as its own group.
 - **Bookmark Search**: The `Bookmarks` filter searches every Chrome profile and switches to the tab if it is already open.
 
 ## How to Use

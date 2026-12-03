@@ -27,6 +27,18 @@
       "title": "Close Duplicate Tabs",
       "description": "Close tabs that have the same URL across all Chrome windows, keeping one",
       "mode": "no-view"
+    },
+    {
+      "name": "save-and-close-other-tabs",
+      "title": "Save and Close Other Tabs",
+      "description": "Save every Chrome tab except the current one, then close them",
+      "mode": "no-view"
+    },
+    {
+      "name": "save-and-close-all-tabs",
+      "title": "Save and Close All Tabs",
+      "description": "Save every Chrome tab, then close them and leave one new tab",
+      "mode": "no-view"
     }
   ],
   "dependencies": {
