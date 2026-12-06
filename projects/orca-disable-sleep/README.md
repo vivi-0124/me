@@ -6,11 +6,13 @@ Orca 右下のステータスバーに `sudo pmset -a disablesleep 0/1` のト�
 - `⏸ Sleep`: disablesleep 0。通常どおり
 - 状態は 10 秒ごとに `pmset -g` から読み直す（ターミナルで変えても追従）
 
-## 読み込み
+## インストール
 
 ```sh
-orca plugin dev load . --approve <fingerprint>
+orca plugin install https://github.com/vivi-0124/orca-disable-sleep
 ```
+
+Orca 1.4.248 以上、macOS のみ。
 
 ## パスワード
 

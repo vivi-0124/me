@@ -25,5 +25,7 @@
       }
     ]
   },
-  "capabilities": []
+  "capabilities": [],
+  "license": "MIT",
+  "repository": "https://github.com/vivi-0124/orca-disable-sleep"
 }
