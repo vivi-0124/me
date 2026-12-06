@@ -17,4 +17,6 @@ python3 -m http.server 8765
 # http://localhost:8765 を開く
 ```
 
-iPhone で使うには HTTPS で配信し、Safari の共有メニューから「ホーム画面に追加」する。
+公開先: https://vivi-0124.github.io/me/projects/swipe-sort/ （GitHub Pages、main を push すると更新）
+
+iPhone では Safari で開き、共有メニューから「ホーム画面に追加」する。
