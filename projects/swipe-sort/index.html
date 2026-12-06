@@ -1,0 +1,852 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Swipe Sort">
+<meta name="theme-color" content="#0b0b10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Swipe Sort</title>
+<style>
+  :root {
+    --bg: #0b0b10;
+    --panel: #17171f;
+    --line: #2a2a35;
+    --text: #f3f3f7;
+    --sub: #9a9aab;
+    --card-w: min(86vw, 420px);
+    --card-h: min(calc(100dvh - 270px), 620px);
+    --ease-out: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    overflow: hidden; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .app {
+    height: 100dvh; display: grid; grid-template-rows: auto 1fr auto;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* ---------- header / footer ---------- */
+  header, footer { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; gap: 8px; }
+  .count { font-weight: 700; font-size: 15px; color: var(--sub); font-variant-numeric: tabular-nums; }
+  .count b { color: var(--text); font-size: 20px; margin-right: 2px; }
+  .icon-btn {
+    width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center;
+    background: var(--panel); transition: transform .15s var(--ease-out), background .2s;
+  }
+  .icon-btn:active { transform: scale(.9); }
+  .icon-btn:disabled { opacity: .3; }
+  .icon-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .row { display: flex; gap: 8px; }
+  .pill-btn {
+    height: 44px; padding: 0 18px; border-radius: 22px; background: var(--panel);
+    font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; gap: 6px;
+    transition: transform .15s var(--ease-out);
+  }
+  .pill-btn:active { transform: scale(.95); }
+  .pill-btn.primary { background: var(--text); color: var(--bg); }
+
+  /* ---------- stage ---------- */
+  .stage { position: relative; touch-action: none; }
+  .stack { position: absolute; inset: 0; display: grid; place-items: center; }
+  .card {
+    grid-area: 1 / 1; width: var(--card-w); height: var(--card-h);
+    border-radius: 28px; overflow: hidden; position: relative; background: #111;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06);
+    will-change: transform; touch-action: none;
+    transition: transform .45s var(--ease-out), opacity .35s, filter .35s;
+  }
+  .card .bg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(30px) brightness(.55) saturate(1.3); }
+  .card .img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+  .card .tint { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+  .card .stamp {
+    position: absolute; left: 50%; top: 50%; padding: 10px 20px; border-radius: 16px;
+    border: 4px solid currentColor; font-weight: 900; font-size: 30px; letter-spacing: .02em;
+    background: rgba(0,0,0,.35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    white-space: nowrap; opacity: 0; transform: translate(-50%, -50%) scale(.6); pointer-events: none;
+  }
+  .card[data-depth="1"] { filter: brightness(.75); }
+  .card[data-depth="2"] { filter: brightness(.5); }
+
+  /* edge targets */
+  .edge {
+    position: absolute; z-index: 50; pointer-events: none;
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 14px; border-radius: 999px; font-weight: 800; font-size: 14px;
+    background: rgba(23,23,31,.85); color: var(--c);
+    border: 2px solid color-mix(in srgb, var(--c) 45%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transition: transform .25s var(--ease-out), background .2s, color .2s, box-shadow .2s, opacity .25s;
+    white-space: nowrap;
+  }
+  .edge .n { font-variant-numeric: tabular-nums; opacity: .8; font-weight: 700; }
+  .edge.left  { left: 26px; top: 50%; transform-origin: center; transform: translate(-50%, -50%) rotate(-90deg); }
+  .edge.right { right: 26px; top: 50%; transform-origin: center; transform: translate(50%, -50%) rotate(90deg); }
+  .edge.up    { top: 4px; left: 50%; transform: translateX(-50%); }
+  .edge.down  { bottom: 4px; left: 50%; transform: translateX(-50%); }
+  .edge.hot { background: var(--c); color: #111; box-shadow: 0 0 30px color-mix(in srgb, var(--c) 70%, transparent); }
+  .edge.left.hot  { transform: translate(-50%, -50%) rotate(-90deg) scale(1.18); }
+  .edge.right.hot { transform: translate(50%, -50%) rotate(90deg) scale(1.18); }
+  .edge.up.hot    { transform: translateX(-50%) scale(1.18); }
+  .edge.down.hot  { transform: translateX(-50%) scale(1.18); }
+  .edge.bump .n { animation: bump .45s var(--ease-out); display: inline-block; }
+  @keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.8); } 100% { transform: scale(1); } }
+  .edge.hidden { opacity: 0; }
+
+  /* empty / done */
+  .center {
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px;
+  }
+  .center[hidden] { display: none; }
+  .hero h1 { font-size: 28px; margin: 0 0 8px; }
+  .hero p { color: var(--sub); margin: 0 0 24px; line-height: 1.6; font-size: 15px; }
+  .hero .big {
+    height: 56px; padding: 0 28px; border-radius: 28px; font-size: 17px; font-weight: 700;
+    background: var(--text); color: var(--bg); transition: transform .15s var(--ease-out);
+  }
+  .hero .big:active { transform: scale(.95); }
+  .legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 auto 28px; width: 220px; }
+  .legend div { height: 60px; border-radius: 14px; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #111; padding: 4px; line-height: 1.2; }
+  .legend .mid { background: var(--panel); color: var(--sub); font-size: 22px; }
+  .legend .blank { visibility: hidden; }
+  .summary { display: flex; gap: 10px; justify-content: center; margin: 0 0 28px; flex-wrap: wrap; }
+  .summary .s { min-width: 90px; padding: 14px 12px; border-radius: 18px; background: var(--panel); border-top: 4px solid var(--c); }
+  .summary .s b { display: block; font-size: 28px; font-variant-numeric: tabular-nums; }
+  .summary .s span { font-size: 12px; color: var(--sub); font-weight: 700; }
+  .pop-in { animation: popIn .6s var(--ease-out) both; }
+  @keyframes popIn { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* ---------- sheets ---------- */
+  .sheet { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
+  .sheet .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.5); opacity: 0; transition: opacity .3s; }
+  .sheet .panel {
+    position: absolute; left: 0; right: 0; bottom: 0; max-height: 88dvh; overflow: auto;
+    background: var(--panel); border-radius: 24px 24px 0 0;
+    padding: 8px 18px calc(24px + env(safe-area-inset-bottom));
+    transform: translateY(105%); transition: transform .42s var(--ease-out);
+    overscroll-behavior: contain; -webkit-user-select: auto; user-select: auto;
+  }
+  .sheet.open { pointer-events: auto; }
+  .sheet.open .backdrop { opacity: 1; }
+  .sheet.open .panel { transform: none; }
+  .grabber { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 4px auto 12px; }
+  .sheet h2 { font-size: 20px; margin: 4px 0 16px; display: flex; justify-content: space-between; align-items: center; }
+  .sheet h3 { font-size: 13px; color: var(--sub); margin: 22px 0 8px; font-weight: 700; }
+
+  .dir-row { background: var(--bg); border-radius: 18px; padding: 12px; margin-bottom: 10px; display: grid; gap: 10px; border-left: 5px solid var(--c); }
+  .dir-head { display: flex; align-items: center; gap: 10px; }
+  .dir-arrow { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--c); color: #111; font-weight: 900; font-size: 18px; flex: none; }
+  .seg { display: flex; background: var(--panel); border-radius: 10px; padding: 3px; flex: 1; }
+  .seg button { flex: 1; height: 30px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--sub); transition: background .2s, color .2s; }
+  .seg button.on { background: var(--line); color: var(--text); }
+  .dir-row input[type=text] {
+    width: 100%; height: 42px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel);
+    color: var(--text); padding: 0 12px; font: inherit; font-size: 16px;
+  }
+  .dir-row.off input[type=text], .dir-row.off .swatches { opacity: .35; pointer-events: none; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .sw { width: 30px; height: 30px; border-radius: 50%; background: var(--s); border: 3px solid transparent; transition: transform .15s; }
+  .sw.on { border-color: var(--text); transform: scale(1.1); }
+  .sw-custom { position: relative; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+  .sw-custom input { position: absolute; inset: -10px; width: 50px; height: 50px; opacity: 0; }
+  .danger { color: #ff6b6b; }
+  .note { color: var(--sub); font-size: 12px; line-height: 1.6; }
+
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin: 0 -18px 12px; padding: 0 18px 4px; }
+  .tab { flex: none; height: 36px; padding: 0 14px; border-radius: 18px; background: var(--bg); font-size: 14px; font-weight: 700; color: var(--sub); display: inline-flex; gap: 6px; align-items: center; border: 2px solid transparent; }
+  .tab.on { color: #111; background: var(--c); }
+  .tab .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .tab.on .dot { background: #111; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; min-height: 120px; }
+  .grid .th { aspect-ratio: 1; border-radius: 10px; overflow: hidden; position: relative; background: var(--bg); padding: 0; }
+  .grid .th img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s, opacity .2s; }
+  .grid .th.sel img { transform: scale(.88); border-radius: 10px; }
+  .grid .th.sel::after { content: "✓"; position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 900; display: grid; place-items: center; }
+  .grid-empty { grid-column: 1 / -1; color: var(--sub); text-align: center; padding: 40px 0; font-size: 14px; }
+  .actions { position: sticky; bottom: -24px; margin: 12px -18px 0; padding: 12px 18px; background: var(--panel); display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+  .actions .pill-btn { height: 38px; font-size: 13px; padding: 0 14px; background: var(--bg); }
+  .actions .pill-btn.primary { background: var(--text); color: var(--bg); }
+  .actions .pill-btn .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+
+  .toast {
+    position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); z-index: 200;
+    transform: translate(-50%, -20px); opacity: 0; transition: .3s var(--ease-out);
+    background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 22px; font-weight: 700; font-size: 14px; pointer-events: none;
+  }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; }
+  .haptic { position: fixed; left: -100px; top: -100px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="count" id="count"></div>
+    <div class="row">
+      <button class="icon-btn" id="openResults" aria-label="仕分け結果">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      </button>
+      <button class="icon-btn" id="openSettings" aria-label="設定">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="stack" id="stack"></div>
+    <div class="edge left" data-dir="left"></div>
+    <div class="edge up" data-dir="up"></div>
+    <div class="edge right" data-dir="right"></div>
+    <div class="edge down" data-dir="down"></div>
+
+    <div class="center" id="empty" hidden>
+      <div class="hero pop-in">
+        <div class="legend" id="legend"></div>
+        <h1>スワイプで仕分け</h1>
+        <p>写真を選んで、指で弾くだけ。<br>方向ごとの名前と色は ⚙ で変えられます。</p>
+        <button class="big" data-pick>写真を選ぶ</button>
+      </div>
+    </div>
+    <div class="center" id="done" hidden>
+      <div class="hero pop-in">
+        <h1>ぜんぶ仕分けた 🎉</h1>
+        <p id="doneSub"></p>
+        <div class="summary" id="summary"></div>
+        <div class="row" style="justify-content:center">
+          <button class="pill-btn primary" id="doneResults">結果を見る</button>
+          <button class="pill-btn" data-pick>写真を追加</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <button class="icon-btn" id="undo" aria-label="ひとつ戻す" disabled>
+      <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+    </button>
+    <button class="pill-btn" data-pick>
+      <svg viewBox="0 0 24 24" width="18" height="18" style="stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg>
+      写真を追加
+    </button>
+  </footer>
+</div>
+
+<div class="sheet" id="settings">
+  <div class="backdrop" data-close></div>
+  <div class="panel">
+    <div class="grabber"></div>
+    <h2>設定 <button class="pill-btn" data-close>完了</button></h2>
+    <div id="dirRows"></div>
+    <p class="note">「あとで」にした方向は、写真を山の一番下へ回します。<br>「なし」にした方向は引っ張っても戻ります。</p>
+    <h3>データ</h3>
+    <div class="row">
+      <button class="pill-btn" id="resetSort">仕分けをやり直す</button>
+      <button class="pill-btn danger" id="clearAll">写真を全部消す</button>
+    </div>
+    <p class="note">写真はこの端末のブラウザ内だけに保存されます。どこにも送信されません。</p>
+  </div>
+</div>
+
+<div class="sheet" id="results">
+  <div class="backdrop" data-close></div>
+  <div class="panel">
+    <div class="grabber"></div>
+    <h2>仕分け結果 <button class="pill-btn" data-close>閉じる</button></h2>
+    <div class="tabs" id="tabs"></div>
+    <div class="grid" id="grid"></div>
+    <div class="actions" id="actions"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<label class="haptic" id="hapticLabel"><input type="checkbox" switch id="hapticInput"></label>
+<input type="file" id="file" accept="image/*" multiple hidden>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- settings ----------
+  const DIRS = ['left', 'up', 'right', 'down'];
+  const ARROW = { left: '←', up: '↑', right: '→', down: '↓' };
+  const DIR_LABEL = { left: '左', up: '上', right: '右', down: '下' };
+  const PRESETS = ['#ff5a5f', '#ff9f43', '#ffc53d', '#7bd88f', '#3ddcc8', '#4dabff', '#9b7bff', '#ff7ac6', '#8e8e93'];
+  const DEFAULTS = {
+    dirs: {
+      left:  { type: 'sort', name: '分からない',     color: '#ff5a5f' },
+      up:    { type: 'sort', name: '考えれば分かる', color: '#ffc53d' },
+      right: { type: 'sort', name: '0.5秒で分かる',  color: '#3ddcc8' },
+      down:  { type: 'skip', name: 'あとで',         color: '#8e8e93' },
+    },
+  };
+  const SKEY = 'swipe-sort:settings:v1';
+  let settings;
+  try { settings = JSON.parse(localStorage.getItem(SKEY)) || structuredClone(DEFAULTS); }
+  catch { settings = structuredClone(DEFAULTS); }
+  for (const d of DIRS) settings.dirs[d] = { ...DEFAULTS.dirs[d], ...(settings.dirs?.[d] || {}) };
+  const saveSettings = () => localStorage.setItem(SKEY, JSON.stringify(settings));
+  const dirCfg = (d) => settings.dirs[d];
+  const enabled = (d) => dirCfg(d).type !== 'none';
+  const sortDirs = () => DIRS.filter((d) => dirCfg(d).type === 'sort');
+
+  // ---------- storage (IndexedDB) ----------
+  let db;
+  const openDB = () => new Promise((res, rej) => {
+    const r = indexedDB.open('swipe-sort', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  const store = (mode) => db.transaction('photos', mode).objectStore('photos');
+  const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const dbPut = (p) => req(store('readwrite').put(p));
+  const dbDel = (id) => req(store('readwrite').delete(id));
+  const dbAll = () => req(store('readonly').getAll());
+  const dbClear = () => req(store('readwrite').clear());
+
+  // ---------- state ----------
+  let photos = [];
+  const history = [];
+  const urls = new Map();
+  const urlOf = (p) => { if (!urls.has(p.id)) urls.set(p.id, URL.createObjectURL(p.blob)); return urls.get(p.id); };
+  const byId = (id) => photos.find((p) => p.id === id);
+  const queue = () => photos.filter((p) => !p.cat).sort((a, b) => a.order - b.order);
+  const nextOrder = () => photos.reduce((m, p) => Math.max(m, p.order), 0) + 1;
+  const countOf = (d) => photos.filter((p) => p.cat === d).length;
+
+  // ---------- dom ----------
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const stage = $('#stage'), stack = $('#stack');
+  const edges = Object.fromEntries(DIRS.map((d) => [d, $(`.edge.${d}`)]));
+
+  // ---------- haptics ----------
+  const hapticLabel = $('#hapticLabel');
+  function haptic(ms = 10) {
+    if (navigator.vibrate) { navigator.vibrate(ms); return; }
+    try { hapticLabel.click(); } catch {}
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+  }
+
+  // ---------- card geometry ----------
+  const depthTransform = (i) => `translate3d(0, ${i * 16}px, 0) scale(${1 - i * 0.055})`;
+  const cardTransform = (x, y, r, s = 1) => `translate3d(${x}px, ${y}px, 0) rotate(${r}deg) scale(${s})`;
+
+  function makeCard(p) {
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.dataset.id = p.id;
+    const u = urlOf(p);
+    el.innerHTML = `<img class="bg" alt="" src="${u}" decoding="async"><img class="img" alt="" src="${u}" decoding="async" draggable="false"><div class="tint"></div><div class="stamp"></div>`;
+    el._x = 0; el._y = 0; el._r = 0;
+    return el;
+  }
+
+  // ---------- render ----------
+  function render(opts = {}) {
+    const q = queue();
+    const top = q.slice(0, 3);
+    const ids = new Set(top.map((p) => p.id));
+    for (const el of $$('.card', stack)) {
+      if (el.dataset.flying) continue;
+      if (!ids.has(el.dataset.id)) el.remove();
+    }
+    top.forEach((p, i) => {
+      let el = $(`.card[data-id="${p.id}"]:not([data-flying])`, stack);
+      const isNew = !el;
+      if (isNew) {
+        el = makeCard(p);
+        if (opts.enter && opts.enter.id === p.id) {
+          const t = offscreen(opts.enter.dir, 0, 0);
+          el.style.transition = 'none';
+          el.style.transform = cardTransform(t.x, t.y, t.r);
+        } else {
+          el.style.transition = 'none';
+          el.style.transform = depthTransform(i + 1);
+          el.style.opacity = '0';
+        }
+        stack.appendChild(el);
+        el.getBoundingClientRect();
+        el.style.transition = '';
+      }
+      el.style.zIndex = String(10 - i);
+      el.dataset.depth = String(i);
+      el.style.opacity = '';
+      if (!(drag && drag.el === el)) {
+        el.style.transform = depthTransform(i);
+        el._x = 0; el._y = 0; el._r = 0;
+      }
+    });
+    // keep z order correct for flying cards
+    updateChrome();
+  }
+
+  function updateChrome() {
+    const q = queue();
+    const total = photos.length;
+    $('#count').innerHTML = total ? `<b>${q.length}</b> / ${total} 枚` : '';
+    $('#undo').disabled = history.length === 0;
+    for (const d of DIRS) {
+      const c = dirCfg(d), e = edges[d];
+      e.style.setProperty('--c', c.color);
+      e.classList.toggle('hidden', !enabled(d) || q.length === 0);
+      e.innerHTML = `<span>${escapeHtml(c.name)}</span>${c.type === 'sort' ? `<span class="n">${countOf(d)}</span>` : ''}`;
+    }
+    $('#empty').hidden = total !== 0;
+    $('#done').hidden = !(total > 0 && q.length === 0);
+    if (total > 0 && q.length === 0) renderDone();
+    renderLegend();
+  }
+
+  function renderLegend() {
+    const cell = (d) => enabled(d)
+      ? `<div style="background:${dirCfg(d).color}">${ARROW[d]}<br>${escapeHtml(dirCfg(d).name)}</div>`
+      : '<div class="blank"></div>';
+    $('#legend').innerHTML = `<div class="blank"></div>${cell('up')}<div class="blank"></div>${cell('left')}<div class="mid">✋</div>${cell('right')}<div class="blank"></div>${cell('down')}<div class="blank"></div>`;
+  }
+
+  function renderDone() {
+    $('#summary').innerHTML = sortDirs().map((d) =>
+      `<div class="s" style="--c:${dirCfg(d).color}"><b>${countOf(d)}</b><span>${escapeHtml(dirCfg(d).name)}</span></div>`).join('');
+    $('#doneSub').textContent = `${photos.length} 枚を仕分けました`;
+  }
+
+  // ---------- drag ----------
+  let drag = null;
+  let springRAF = 0;
+  let lastHot = null;
+
+  const W = () => stage.clientWidth;
+  const H = () => stage.clientHeight;
+  const rubber = (d, lim = 90) => Math.sign(d) * lim * (1 - 1 / (Math.abs(d) / lim + 1));
+
+  function topCard() {
+    return $$('.card', stack).find((el) => el.dataset.depth === '0' && !el.dataset.flying);
+  }
+
+  function classify(x, y) {
+    const ax = Math.abs(x), ay = Math.abs(y);
+    if (ax < 4 && ay < 4) return { dir: null, p: 0 };
+    const dir = ax > ay ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'down' : 'up');
+    const th = ax > ay ? W() * 0.26 : H() * 0.18;
+    return { dir: enabled(dir) ? dir : null, p: Math.min(1.4, (ax > ay ? ax : ay) / th) };
+  }
+
+  function applyCard(el, x, y, sign = 1, lift = 1) {
+    const r = (x / W()) * 18 * sign;
+    el._x = x; el._y = y; el._r = r;
+    el.style.transform = cardTransform(x, y, r, lift);
+  }
+
+  function feedback(el, x, y) {
+    const { dir, p } = classify(x, y);
+    const tint = el.querySelector('.tint'), stamp = el.querySelector('.stamp');
+    const hot = dir && p >= 1 ? dir : null;
+    if (dir) {
+      const c = dirCfg(dir).color;
+      tint.style.background = `radial-gradient(circle at ${dir === 'left' ? '0% 50%' : dir === 'right' ? '100% 50%' : dir === 'up' ? '50% 0%' : '50% 100%'}, ${c}, transparent 85%)`;
+      tint.style.opacity = String(Math.min(1, p) * 0.55);
+      stamp.textContent = dirCfg(dir).name;
+      stamp.style.color = c;
+      stamp.style.opacity = String(Math.max(0, Math.min(1, (p - 0.25) / 0.6)));
+      const counterRot = -el._r;
+      stamp.style.transform = `translate(-50%, -50%) rotate(${counterRot}deg) scale(${0.6 + Math.min(1, p) * 0.4 + (hot ? 0.08 : 0)})`;
+    } else {
+      tint.style.opacity = '0';
+      stamp.style.opacity = '0';
+    }
+    for (const d of DIRS) edges[d].classList.toggle('hot', d === hot);
+    if (hot !== lastHot) { if (hot) haptic(8); lastHot = hot; }
+    // next card rises as you pull
+    const next = $$('.card', stack).find((c) => c.dataset.depth === '1' && !c.dataset.flying);
+    if (next) {
+      const k = dir ? Math.min(1, p) : 0;
+      next.style.transition = 'none';
+      next.style.transform = `translate3d(0, ${16 * (1 - k)}px, 0) scale(${1 - 0.055 * (1 - k)})`;
+      next.style.filter = `brightness(${0.75 + 0.25 * k})`;
+    }
+  }
+
+  function clearFeedback(el) {
+    if (el) { el.querySelector('.tint').style.opacity = '0'; el.querySelector('.stamp').style.opacity = '0'; }
+    for (const d of DIRS) edges[d].classList.remove('hot');
+    lastHot = null;
+    const next = $$('.card', stack).find((c) => c.dataset.depth === '1' && !c.dataset.flying);
+    if (next) { next.style.transition = ''; next.style.transform = depthTransform(1); next.style.filter = ''; }
+  }
+
+  stage.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.card');
+    if (!el || el !== topCard() || drag) return;
+    cancelAnimationFrame(springRAF);
+    el.setPointerCapture(e.pointerId);
+    const rect = el.getBoundingClientRect();
+    const grabY = (e.clientY - rect.top) / rect.height;
+    drag = {
+      el, id: el.dataset.id, pid: e.pointerId,
+      sx: e.clientX - (el._x || 0), sy: e.clientY - (el._y || 0),
+      sign: grabY > 0.6 ? -1 : 1,
+      samples: [{ t: performance.now(), x: el._x || 0, y: el._y || 0 }],
+    };
+    el.style.transition = 'transform .18s var(--ease-out)';
+    applyCard(el, el._x || 0, el._y || 0, drag.sign, 1.03);
+    setTimeout(() => { if (drag && drag.el === el) el.style.transition = 'none'; }, 120);
+  });
+
+  stage.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.pid) return;
+    let x = e.clientX - drag.sx, y = e.clientY - drag.sy;
+    if (x > 0 && !enabled('right')) x = rubber(x);
+    if (x < 0 && !enabled('left')) x = rubber(x);
+    if (y > 0 && !enabled('down')) y = rubber(y);
+    if (y < 0 && !enabled('up')) y = rubber(y);
+    const now = performance.now();
+    drag.samples.push({ t: now, x, y });
+    while (drag.samples.length > 2 && now - drag.samples[0].t > 100) drag.samples.shift();
+    applyCard(drag.el, x, y, drag.sign, 1.03);
+    feedback(drag.el, x, y);
+  });
+
+  function endDrag(e) {
+    if (!drag || e.pointerId !== drag.pid) return;
+    const d = drag; drag = null;
+    const el = d.el, x = el._x, y = el._y;
+    const s = d.samples, a = s[0], b = s[s.length - 1];
+    const dt = Math.max(16, b.t - a.t);
+    let vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt; // px/ms
+    if (performance.now() - b.t > 80) { vx = 0; vy = 0; }
+    const { dir, p } = classify(x, y);
+    let target = null;
+    if (dir && p >= 1) target = dir;
+    else {
+      const sp = Math.hypot(vx, vy);
+      if (sp > 0.55) {
+        const vdir = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : (vy > 0 ? 'down' : 'up');
+        const along = { right: x, left: -x, down: y, up: -y }[vdir];
+        if (enabled(vdir) && along > 20) target = vdir;
+      }
+    }
+    if (target) commit(el, target, vx, vy);
+    else springBack(el, vx, vy, d.sign);
+  }
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+
+  function springBack(el, vx0, vy0, sign) {
+    let x = el._x, y = el._y, vx = vx0 * 1000, vy = vy0 * 1000;
+    let s = 1.03;
+    const k = 380, c = 24;
+    let last = performance.now();
+    el.style.transition = 'none';
+    const step = (now) => {
+      const dt = Math.min(0.032, (now - last) / 1000); last = now;
+      vx += (-k * x - c * vx) * dt; vy += (-k * y - c * vy) * dt;
+      x += vx * dt; y += vy * dt;
+      s += (1 - s) * 0.25;
+      applyCard(el, x, y, sign, s);
+      feedback(el, x, y);
+      if (Math.abs(x) < 0.4 && Math.abs(y) < 0.4 && Math.abs(vx) < 8 && Math.abs(vy) < 8) {
+        applyCard(el, 0, 0, sign, 1);
+        clearFeedback(el);
+        el.style.transition = '';
+        return;
+      }
+      springRAF = requestAnimationFrame(step);
+    };
+    springRAF = requestAnimationFrame(step);
+  }
+
+  function offscreen(dir, x, y, vx = 0, vy = 0) {
+    const w = window.innerWidth, h = window.innerHeight;
+    const cw = stack.querySelector('.card')?.offsetWidth || 400;
+    const ch = stack.querySelector('.card')?.offsetHeight || 600;
+    if (dir === 'left' || dir === 'right') {
+      const sx = dir === 'right' ? 1 : -1;
+      return { x: sx * (w / 2 + cw), y: y + Math.max(-220, Math.min(220, vy * 220)), r: sx * 28 };
+    }
+    const sy = dir === 'down' ? 1 : -1;
+    return { x: x + Math.max(-160, Math.min(160, vx * 220)), y: sy * (h / 2 + ch), r: (x / (w || 1)) * 30 };
+  }
+
+  function commit(el, dir, vx = 0, vy = 0) {
+    const id = el.dataset.id;
+    const t = offscreen(dir, el._x, el._y, vx, vy);
+    const dist = Math.hypot(t.x - el._x, t.y - el._y);
+    const speed = Math.max(Math.hypot(vx, vy), 1.6);
+    const dur = Math.max(220, Math.min(420, dist / speed));
+    el.dataset.flying = '1';
+    el.style.zIndex = '20';
+    el.style.transition = `transform ${dur}ms cubic-bezier(.25,.6,.35,1), opacity ${dur}ms ease-in`;
+    el.style.transform = cardTransform(t.x, t.y, t.r, 0.96);
+    el.style.opacity = dirCfg(dir).type === 'skip' ? '0' : '0.4';
+    setTimeout(() => el.remove(), dur + 40);
+    haptic(14);
+    clearFeedback(null);
+    for (const d of DIRS) edges[d].classList.remove('hot');
+
+    const p = byId(id);
+    history.push({ id, cat: p.cat, order: p.order, dir });
+    if (dirCfg(dir).type === 'skip') p.order = nextOrder();
+    else p.cat = dir;
+    dbPut(p);
+    render();
+    const e = edges[dir];
+    e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump');
+    if (queue().length === 0) setTimeout(celebrate, 250);
+  }
+
+  function undo() {
+    const h = history.pop();
+    if (!h) return;
+    const p = byId(h.id);
+    if (!p) { updateChrome(); return; }
+    p.cat = h.cat; p.order = h.order;
+    // put it at the very front
+    const minOrder = Math.min(...photos.filter((x) => !x.cat && x.id !== p.id).map((x) => x.order), p.order + 1);
+    if (p.order >= minOrder) p.order = minOrder - 1;
+    dbPut(p);
+    haptic(10);
+    render({ enter: { id: p.id, dir: h.dir } });
+  }
+
+  function flick(dir) {
+    const el = topCard();
+    if (!el || !enabled(dir) || drag) return;
+    cancelAnimationFrame(springRAF);
+    commit(el, dir, { left: -2, right: 2, up: 0, down: 0 }[dir], { up: -2, down: 2, left: 0, right: 0 }[dir]);
+  }
+
+  // ---------- celebration ----------
+  function celebrate() {
+    const colors = sortDirs().map((d) => dirCfg(d).color);
+    const cv = document.createElement('canvas');
+    cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:90';
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    document.body.appendChild(cv);
+    const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+    const parts = Array.from({ length: 110 }, () => ({
+      x: innerWidth / 2, y: innerHeight * 0.45,
+      vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 14 - 4,
+      r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.4,
+      w: 6 + Math.random() * 6, h: 8 + Math.random() * 8,
+      c: colors[Math.floor(Math.random() * colors.length)] || '#fff',
+    }));
+    const t0 = performance.now();
+    const frame = (now) => {
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const p of parts) {
+        p.vy += 0.35; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+      }
+      if (now - t0 < 2600) requestAnimationFrame(frame); else cv.remove();
+    };
+    requestAnimationFrame(frame);
+    haptic(30);
+  }
+
+  // ---------- add photos ----------
+  const file = $('#file');
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-pick]')) file.click(); });
+  file.addEventListener('change', async () => {
+    const files = [...file.files];
+    file.value = '';
+    if (!files.length) return;
+    let order = nextOrder();
+    const added = [];
+    for (const f of files) {
+      const p = { id: crypto.randomUUID(), blob: f, name: f.name, type: f.type, order: order++, cat: null, added: Date.now() };
+      added.push(p);
+      await dbPut(p);
+    }
+    photos.push(...added);
+    render();
+    toast(`${added.length} 枚追加しました`);
+  });
+
+  // ---------- settings sheet ----------
+  function openSheet(id) { $('#' + id).classList.add('open'); }
+  function closeSheets() { $$('.sheet').forEach((s) => s.classList.remove('open')); render(); }
+  $$('[data-close]').forEach((b) => b.addEventListener('click', closeSheets));
+
+  function renderSettings() {
+    $('#dirRows').innerHTML = DIRS.map((d) => {
+      const c = dirCfg(d);
+      return `<div class="dir-row ${c.type === 'none' ? 'off' : ''}" data-dir="${d}" style="--c:${c.color}">
+        <div class="dir-head">
+          <div class="dir-arrow" aria-label="${DIR_LABEL[d]}">${ARROW[d]}</div>
+          <div class="seg">
+            ${[['sort', '仕分け'], ['skip', 'あとで'], ['none', 'なし']].map(([v, l]) => `<button data-type="${v}" class="${c.type === v ? 'on' : ''}">${l}</button>`).join('')}
+          </div>
+        </div>
+        <input type="text" value="${escapeHtml(c.name)}" maxlength="16" placeholder="${DIR_LABEL[d]}の名前">
+        <div class="swatches">
+          ${PRESETS.map((s) => `<button class="sw ${s.toLowerCase() === c.color.toLowerCase() ? 'on' : ''}" style="--s:${s}" data-color="${s}" aria-label="${s}"></button>`).join('')}
+          <label class="sw-custom" aria-label="好きな色"><input type="color" value="${c.color}"></label>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  $('#dirRows').addEventListener('click', (e) => {
+    const row = e.target.closest('.dir-row'); if (!row) return;
+    const d = row.dataset.dir;
+    const t = e.target.closest('[data-type]');
+    const sw = e.target.closest('[data-color]');
+    if (t) { dirCfg(d).type = t.dataset.type; }
+    else if (sw) { dirCfg(d).color = sw.dataset.color; }
+    else return;
+    saveSettings(); renderSettings(); updateChrome(); haptic(6);
+  });
+  $('#dirRows').addEventListener('input', (e) => {
+    const row = e.target.closest('.dir-row'); if (!row) return;
+    const d = row.dataset.dir;
+    if (e.target.type === 'text') { dirCfg(d).name = e.target.value.trim() || DIR_LABEL[d]; saveSettings(); updateChrome(); }
+    if (e.target.type === 'color') {
+      dirCfg(d).color = e.target.value; saveSettings();
+      row.style.setProperty('--c', e.target.value);
+      $$('.sw', row).forEach((s) => s.classList.remove('on'));
+      updateChrome();
+    }
+  });
+
+  $('#openSettings').addEventListener('click', () => { renderSettings(); openSheet('settings'); });
+
+  $('#resetSort').addEventListener('click', async () => {
+    if (!photos.length || !confirm('全部の写真を未仕分けに戻しますか？')) return;
+    let o = 1;
+    for (const p of [...photos].sort((a, b) => a.added - b.added || a.order - b.order)) { p.cat = null; p.order = o++; await dbPut(p); }
+    history.length = 0;
+    closeSheets(); toast('最初からやり直します');
+  });
+  $('#clearAll').addEventListener('click', async () => {
+    if (!photos.length || !confirm('このアプリ内の写真を全部消しますか？（写真アプリの元写真は消えません）')) return;
+    await dbClear();
+    for (const u of urls.values()) URL.revokeObjectURL(u);
+    urls.clear(); photos = []; history.length = 0;
+    stack.innerHTML = '';
+    closeSheets(); toast('消しました');
+  });
+
+  // ---------- results sheet ----------
+  let activeTab = null;
+  const selected = new Set();
+  const tabList = () => [...sortDirs(), ...DIRS.filter((d) => dirCfg(d).type !== 'sort' && countOf(d) > 0), 'none'];
+  const tabName = (t) => (t === 'none' ? '未仕分け' : dirCfg(t).name);
+  const tabColor = (t) => (t === 'none' ? '#9a9aab' : dirCfg(t).color);
+  const photosOf = (t) => photos.filter((p) => (t === 'none' ? !p.cat : p.cat === t)).sort((a, b) => a.order - b.order);
+
+  function renderResults() {
+    const tabs = tabList();
+    if (!tabs.includes(activeTab)) activeTab = tabs[0];
+    $('#tabs').innerHTML = tabs.map((t) =>
+      `<button class="tab ${t === activeTab ? 'on' : ''}" data-tab="${t}" style="--c:${tabColor(t)}"><span class="dot"></span>${escapeHtml(tabName(t))} ${photosOf(t).length}</button>`).join('');
+    const list = photosOf(activeTab);
+    $('#grid').innerHTML = list.length
+      ? list.map((p) => `<button class="th ${selected.has(p.id) ? 'sel' : ''}" data-id="${p.id}"><img loading="lazy" decoding="async" src="${urlOf(p)}" alt=""></button>`).join('')
+      : '<div class="grid-empty">まだありません</div>';
+    renderActions();
+  }
+
+  function renderActions() {
+    const a = $('#actions');
+    if (selected.size) {
+      const dests = [...sortDirs(), 'none'].filter((t) => t !== activeTab);
+      a.innerHTML = `<button class="pill-btn" data-act="clear">選択解除 (${selected.size})</button>` +
+        dests.map((t) => `<button class="pill-btn" data-move="${t}" style="--c:${tabColor(t)}"><span class="dot"></span>${escapeHtml(tabName(t))}へ</button>`).join('') +
+        `<button class="pill-btn danger" data-act="delete">削除</button>`;
+    } else {
+      const n = photosOf(activeTab).length;
+      a.innerHTML = n
+        ? `<button class="pill-btn primary" data-act="share">「${escapeHtml(tabName(activeTab))}」${n} 枚を保存・共有</button><span class="note" style="align-self:center">タップで選んで移動・削除</span>`
+        : '';
+    }
+  }
+
+  $('#tabs').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-tab]'); if (!t) return;
+    activeTab = t.dataset.tab; selected.clear(); renderResults();
+  });
+  $('#grid').addEventListener('click', (e) => {
+    const th = e.target.closest('.th'); if (!th) return;
+    const id = th.dataset.id;
+    selected.has(id) ? selected.delete(id) : selected.add(id);
+    th.classList.toggle('sel'); haptic(5); renderActions();
+  });
+  $('#actions').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.move) {
+      const to = b.dataset.move;
+      let o = nextOrder();
+      for (const id of selected) { const p = byId(id); p.cat = to === 'none' ? null : to; if (!p.cat) p.order = o++; await dbPut(p); }
+      toast(`${selected.size} 枚を「${tabName(to)}」へ`); selected.clear(); history.length = 0; renderResults(); updateChrome();
+    } else if (b.dataset.act === 'clear') { selected.clear(); renderResults(); }
+    else if (b.dataset.act === 'delete') {
+      if (!confirm(`${selected.size} 枚をこのアプリから消しますか？`)) return;
+      for (const id of selected) { await dbDel(id); URL.revokeObjectURL(urls.get(id)); urls.delete(id); }
+      photos = photos.filter((p) => !selected.has(p.id)); selected.clear(); history.length = 0; renderResults(); updateChrome();
+    } else if (b.dataset.act === 'share') shareTab(activeTab);
+  });
+
+  async function shareTab(t) {
+    const list = photosOf(t);
+    const files = list.map((p, i) => p.blob instanceof File ? p.blob : new File([p.blob], p.name || `photo-${i + 1}.jpg`, { type: p.type || p.blob.type || 'image/jpeg' }));
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try { await navigator.share({ files, title: tabName(t) }); } catch {}
+      return;
+    }
+    for (const f of files) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+  }
+
+  const openResults = () => { selected.clear(); renderResults(); openSheet('results'); };
+  $('#openResults').addEventListener('click', openResults);
+  $('#doneResults').addEventListener('click', openResults);
+  $('#undo').addEventListener('click', undo);
+
+  // ---------- keyboard ----------
+  document.addEventListener('keydown', (e) => {
+    if ($('.sheet.open')) { if (e.key === 'Escape') closeSheets(); return; }
+    const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+    if (map[e.key]) { e.preventDefault(); flick(map[e.key]); }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); undo(); }
+  });
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // ---------- boot ----------
+  (async () => {
+    try {
+      db = await openDB();
+      photos = await dbAll();
+    } catch (err) {
+      toast('保存領域を開けませんでした');
+      console.error(err);
+    }
+    render();
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  })();
+})();
+</script>
+</body>
+</html>
