@@ -1,0 +1,29 @@
+{
+  "manifestVersion": 2,
+  "id": "disable-sleep",
+  "name": "Disable Sleep",
+  "version": "0.1.0",
+  "description": "ステータスバーから pmset disablesleep を on/off する",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "statusBarItems": [
+      {
+        "id": "disable-sleep",
+        "text": "Sleep",
+        "command": "disable-sleep.toggle"
+      }
+    ],
+    "commands": [
+      {
+        "id": "disable-sleep.toggle",
+        "title": "Toggle Disable Sleep"
+      }
+    ]
+  },
+  "capabilities": []
+}
