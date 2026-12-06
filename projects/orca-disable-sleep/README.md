@@ -12,11 +12,10 @@ Orca 右下のステータスバーに `sudo pmset -a disablesleep 0/1` のト�
 orca plugin dev load . --approve <fingerprint>
 ```
 
-## パスワードを聞かれないようにする（任意）
+## パスワード
 
-なければクリックのたびに macOS の管理者パスワードダイアログが出る。
+初回のクリックだけ macOS の管理者パスワードを聞く。そのとき `/etc/sudoers.d/orca-disable-sleep` に
+`pmset -a disablesleep 0` と `1` だけを NOPASSWD にするルールを入れる（`visudo -c` で検証済みのものだけ置く）。
+2 回目以降はパスワードなしで切り替わる。
 
-```sh
-echo "$USER ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep *" | sudo tee /etc/sudoers.d/pmset-disablesleep
-sudo chmod 440 /etc/sudoers.d/pmset-disablesleep
-```
+元に戻す: `sudo rm /etc/sudoers.d/orca-disable-sleep`
