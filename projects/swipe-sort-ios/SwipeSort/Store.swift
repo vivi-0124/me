@@ -1,0 +1,352 @@
+import Photos
+import SwiftUI
+
+/// performChanges のブロックから値を持ち出すための入れ物
+private final class Box<T>: @unchecked Sendable {
+    var value: T
+    init(_ value: T) { self.value = value }
+}
+
+/// 写真アプリのアルバムと、仕分けの状態をまとめて持つ。
+@MainActor
+final class Store: NSObject, ObservableObject {
+    private enum Keys {
+        static let slots = "slots.v1"
+        static let session = "session.v1"
+        static let shuffle = "shuffle.v1"
+    }
+
+    @Published private(set) var auth: PHAuthorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+    @Published private(set) var ready = false
+    @Published private(set) var albums: [AlbumInfo] = []
+    @Published var slots: [Dir: Slot] { didSet { save(slots, Keys.slots) } }
+    @Published private(set) var session: SessionState? { didSet { save(session, Keys.session) } }
+    @Published var shuffle: Bool { didSet { UserDefaults.standard.set(shuffle, forKey: Keys.shuffle) } }
+    @Published var message: String?
+
+    let imageManager = PHCachingImageManager()
+    let imageCache = NSCache<NSString, UIImage>()
+
+    /// 仕分け先アルバムにすでに入っている写真。戻すときに、元から入っていた写真まで外さないために使う。
+    private var destMembers: [String: Set<String>] = [:]
+    /// 写真アプリへの変更を 1 つずつ順に流す
+    private var chain: Task<Void, Never>?
+    private var reloadTask: Task<Void, Never>?
+    private var observing = false
+    /// setup が同時に走ってアルバムが二重に作られないようにする
+    private var settingUp = false
+
+    override init() {
+        let d = UserDefaults.standard
+        var s = (d.data(forKey: Keys.slots)).flatMap { try? JSONDecoder().decode([Dir: Slot].self, from: $0) } ?? [:]
+        for dir in Dir.allCases where s[dir] == nil {
+            s[dir] = Slot(albumID: nil, title: nil, colorHex: dir.defaultColor)
+        }
+        slots = s
+        session = (d.data(forKey: Keys.session)).flatMap { try? JSONDecoder().decode(SessionState.self, from: $0) }
+        shuffle = d.bool(forKey: Keys.shuffle)
+        super.init()
+        imageCache.countLimit = 40
+    }
+
+    private func save<T: Encodable>(_ value: T?, _ key: String) {
+        if let value, let data = try? JSONEncoder().encode(value) {
+            UserDefaults.standard.set(data, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+    }
+
+    // MARK: - 権限と初期化
+
+    func requestAccess() async {
+        auth = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        await setup()
+    }
+
+    func setup() async {
+        auth = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        guard auth == .authorized, !settingUp else { return }
+        settingUp = true
+        defer { settingUp = false }
+        if !observing {
+            PHPhotoLibrary.shared().register(self)
+            observing = true
+        }
+        await ensureFixedAlbums()
+        reloadAlbums()
+        pruneSession()
+        loadDestMembers()
+        ready = true
+    }
+
+    /// 左・上・右のアルバムを用意する。初回は作り、写真アプリで消されていたら作り直す。
+    private func ensureFixedAlbums() async {
+        for dir in Dir.allCases {
+            guard var slot = slots[dir] else { continue }
+            if let id = slot.albumID, collection(id) != nil { continue }
+            let title = slot.title ?? dir.defaultName
+            if slot.albumID == nil, let existing = findRegularAlbum(titled: title) {
+                slot.albumID = existing.localIdentifier
+            } else {
+                do {
+                    slot.albumID = try await createAlbum(title: title)
+                } catch {
+                    message = "アルバム「\(title)」を作れませんでした"
+                    continue
+                }
+            }
+            slot.title = title
+            slots[dir] = slot
+        }
+    }
+
+    // MARK: - アルバム
+
+    func collection(_ id: String) -> PHAssetCollection? {
+        PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject
+    }
+
+    private func findRegularAlbum(titled title: String) -> PHAssetCollection? {
+        let o = PHFetchOptions()
+        o.predicate = NSPredicate(format: "title == %@", title)
+        return PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: o).firstObject
+    }
+
+    private func createAlbum(title: String) async throws -> String {
+        let box = Box<String?>(nil)
+        try await PHPhotoLibrary.shared().performChanges {
+            let req = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: title)
+            box.value = req.placeholderForCreatedAssetCollection.localIdentifier
+        }
+        guard let id = box.value else { throw CocoaError(.featureUnsupported) }
+        return id
+    }
+
+    static var imageOnly: PHFetchOptions {
+        let o = PHFetchOptions()
+        o.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
+        return o
+    }
+
+    func reloadAlbums() {
+        var list: [AlbumInfo] = []
+        func add(_ c: PHAssetCollection, smart: Bool) {
+            list.append(AlbumInfo(
+                id: c.localIdentifier,
+                title: c.localizedTitle ?? "名称未設定",
+                count: PHAsset.fetchAssets(in: c, options: Store.imageOnly).count,
+                canAdd: c.canPerform(.addContent),
+                canRemove: c.canPerform(.removeContent),
+                isSmart: smart
+            ))
+        }
+        for sub in [PHAssetCollectionSubtype.smartAlbumUserLibrary, .smartAlbumFavorites] {
+            PHAssetCollection.fetchAssetCollections(with: .smartAlbum, subtype: sub, options: nil)
+                .enumerateObjects { c, _, _ in add(c, smart: true) }
+        }
+        PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: nil)
+            .enumerateObjects { c, _, _ in add(c, smart: false) }
+        albums = list
+        // 写真アプリで名前を変えられたら追いかける
+        for dir in Dir.allCases {
+            if let id = slots[dir]?.albumID, let a = list.first(where: { $0.id == id }), slots[dir]?.title != a.title {
+                slots[dir]?.title = a.title
+            }
+        }
+    }
+
+    private func scheduleReload() {
+        reloadTask?.cancel()
+        reloadTask = Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            reloadAlbums()
+        }
+    }
+
+    func album(for dir: Dir) -> AlbumInfo? {
+        guard let id = slots[dir]?.albumID else { return nil }
+        return albums.first { $0.id == id }
+    }
+
+    func title(for dir: Dir) -> String {
+        album(for: dir)?.title ?? slots[dir]?.title ?? dir.defaultName
+    }
+
+    func color(for dir: Dir) -> Color {
+        Color(hex: slots[dir]?.colorHex ?? dir.defaultColor)
+    }
+
+    func dir(ofAlbum id: String) -> Dir? {
+        Dir.allCases.first { slots[$0]?.albumID == id }
+    }
+
+    /// 仕分け先に選べるアルバム（写真を入れられる普通のアルバム）
+    var assignableAlbums: [AlbumInfo] { albums.filter { !$0.isSmart && $0.canAdd } }
+
+    /// 固定の 3 つ以外のアルバム
+    var otherAlbums: [AlbumInfo] {
+        let fixed = Set(Dir.allCases.compactMap { slots[$0]?.albumID })
+        return albums.filter { !fixed.contains($0.id) }
+    }
+
+    func assign(_ dir: Dir, albumID: String) {
+        guard let a = albums.first(where: { $0.id == albumID }) else { return }
+        // ほかの方向に割り当て済みなら入れ替える
+        if let other = self.dir(ofAlbum: albumID), other != dir {
+            slots[other]?.albumID = slots[dir]?.albumID
+            slots[other]?.title = slots[dir]?.title
+        }
+        slots[dir]?.albumID = a.id
+        slots[dir]?.title = a.title
+        loadDestMembers()
+    }
+
+    func createAndAssign(_ dir: Dir, title raw: String) async {
+        let title = raw.trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty else { return }
+        do {
+            let id = try await createAlbum(title: title)
+            reloadAlbums()
+            assign(dir, albumID: id)
+        } catch {
+            message = "アルバムを作れませんでした"
+        }
+    }
+
+    func rename(_ dir: Dir, to raw: String) async {
+        let title = raw.trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty, let id = slots[dir]?.albumID, let c = collection(id) else { return }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetCollectionChangeRequest(for: c)?.title = title
+            }
+            slots[dir]?.title = title
+            reloadAlbums()
+        } catch {
+            message = "名前を変えられませんでした"
+        }
+    }
+
+    func setColor(_ dir: Dir, hex: String) {
+        slots[dir]?.colorHex = hex
+    }
+
+    private func assetIDs(in c: PHAssetCollection, options: PHFetchOptions? = nil) -> [String] {
+        var ids: [String] = []
+        PHAsset.fetchAssets(in: c, options: options).enumerateObjects { a, _, _ in ids.append(a.localIdentifier) }
+        return ids
+    }
+
+    private func loadDestMembers() {
+        var m: [String: Set<String>] = [:]
+        for dir in Dir.allCases {
+            guard let id = slots[dir]?.albumID, let c = collection(id) else { continue }
+            m[id] = Set(assetIDs(in: c))
+        }
+        destMembers = m
+    }
+
+    // MARK: - 仕分け
+
+    func startSession(albumID: String) {
+        guard let c = collection(albumID) else { return }
+        let o = Store.imageOnly
+        o.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
+        var ids = assetIDs(in: c, options: o)
+        if shuffle { ids.shuffle() }
+        session = SessionState(sourceID: albumID, sourceTitle: c.localizedTitle ?? "名称未設定", remaining: ids, total: ids.count)
+        loadDestMembers()
+    }
+
+    func endSession() { session = nil }
+
+    /// 写真アプリで消された写真を、途中経過から除く
+    private func pruneSession() {
+        guard var s = session, !s.remaining.isEmpty else { return }
+        var exist = Set<String>()
+        PHAsset.fetchAssets(withLocalIdentifiers: s.remaining, options: nil)
+            .enumerateObjects { a, _, _ in exist.insert(a.localIdentifier) }
+        s.remaining = s.remaining.filter(exist.contains)
+        if s != session { session = s }
+    }
+
+    func commit(_ dir: Dir) {
+        guard var s = session, !s.remaining.isEmpty, let destID = slots[dir]?.albumID else { return }
+        let assetID = s.remaining.removeFirst()
+        let same = destID == s.sourceID
+        let already = destMembers[destID]?.contains(assetID) ?? false
+        let canRemove = !same && (collection(s.sourceID)?.canPerform(.removeContent) ?? false)
+        let move = Move(assetID: assetID, dir: dir, destID: destID, addedToDest: !same && !already, removedFromSource: canRemove)
+        s.history.append(move)
+        if s.history.count > 300 { s.history.removeFirst(s.history.count - 300) }
+        s.counts[dir.rawValue, default: 0] += 1
+        session = s
+        if move.addedToDest { destMembers[destID, default: []].insert(assetID) }
+        enqueue(asset: assetID, add: move.addedToDest ? destID : nil, remove: move.removedFromSource ? s.sourceID : nil)
+    }
+
+    var canUndo: Bool { !(session?.history.isEmpty ?? true) }
+
+    /// 直前の 1 枚を戻す。戻した写真が飛んでいった方向を返す。
+    @discardableResult
+    func undo() -> Dir? {
+        guard var s = session, let m = s.history.popLast() else { return nil }
+        s.remaining.insert(m.assetID, at: 0)
+        s.counts[m.dir.rawValue] = max(0, s.count(m.dir) - 1)
+        session = s
+        if m.addedToDest { destMembers[m.destID]?.remove(m.assetID) }
+        enqueue(asset: m.assetID, add: m.removedFromSource ? s.sourceID : nil, remove: m.addedToDest ? m.destID : nil)
+        return m.dir
+    }
+
+    private func enqueue(asset: String, add: String?, remove: String?) {
+        guard add != nil || remove != nil else { return }
+        let prev = chain
+        chain = Task { [weak self] in
+            await prev?.value
+            do {
+                try await Store.apply(asset: asset, add: add, remove: remove)
+            } catch {
+                self?.message = "写真アプリに反映できませんでした"
+            }
+        }
+    }
+
+    nonisolated private static func apply(asset: String, add: String?, remove: String?) async throws {
+        guard let a = PHAsset.fetchAssets(withLocalIdentifiers: [asset], options: nil).firstObject else { return }
+        let fetch = { (id: String?) in
+            id.flatMap { PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [$0], options: nil).firstObject }
+        }
+        let addC = fetch(add), removeC = fetch(remove)
+        try await PHPhotoLibrary.shared().performChanges {
+            if let addC, let r = PHAssetCollectionChangeRequest(for: addC) { r.addAssets([a] as NSArray) }
+            if let removeC, let r = PHAssetCollectionChangeRequest(for: removeC) { r.removeAssets([a] as NSArray) }
+        }
+    }
+
+    // MARK: - 画像
+
+    private var cachingIDs: [String] = []
+
+    /// 次にめくる数枚を先に読み込んでおく
+    func prefetch(_ ids: [String], size: CGSize) {
+        guard ids != cachingIDs else { return }
+        let o = PHImageRequestOptions()
+        o.isNetworkAccessAllowed = true
+        o.deliveryMode = .opportunistic
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+        var list: [PHAsset] = []
+        assets.enumerateObjects { a, _, _ in list.append(a) }
+        imageManager.stopCachingImagesForAllAssets()
+        imageManager.startCachingImages(for: list, targetSize: size, contentMode: .aspectFit, options: o)
+        cachingIDs = ids
+    }
+}
+
+extension Store: PHPhotoLibraryChangeObserver {
+    nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
+        Task { @MainActor in self.scheduleReload() }
+    }
+}
