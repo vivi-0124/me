@@ -93,12 +93,10 @@
   .edge.left  { left: 26px; top: 50%; transform-origin: center; transform: translate(-50%, -50%) rotate(-90deg); }
   .edge.right { right: 26px; top: 50%; transform-origin: center; transform: translate(50%, -50%) rotate(90deg); }
   .edge.up    { top: 4px; left: 50%; transform: translateX(-50%); }
-  .edge.down  { bottom: 4px; left: 50%; transform: translateX(-50%); }
   .edge.hot { background: var(--c); color: #111; box-shadow: 0 0 30px color-mix(in srgb, var(--c) 70%, transparent); }
   .edge.left.hot  { transform: translate(-50%, -50%) rotate(-90deg) scale(1.18); }
   .edge.right.hot { transform: translate(50%, -50%) rotate(90deg) scale(1.18); }
   .edge.up.hot    { transform: translateX(-50%) scale(1.18); }
-  .edge.down.hot  { transform: translateX(-50%) scale(1.18); }
   .edge.bump .n { animation: bump .45s var(--ease-out); display: inline-block; }
   @keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.8); } 100% { transform: scale(1); } }
   .edge.hidden { opacity: 0; }
@@ -106,7 +104,47 @@
   /* empty / done */
   .center {
     position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px;
+    overflow-y: auto; touch-action: pan-y;
   }
+  .hero { width: min(86vw, 360px); }
+  .hero h3 { font-size: 13px; color: var(--sub); margin: 0 0 8px; font-weight: 700; text-align: left; }
+
+  /* source album button */
+  .src-btn {
+    height: 44px; padding: 0 14px 0 12px; border-radius: 22px; background: var(--panel);
+    display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 62vw;
+    font-weight: 700; font-size: 15px; transition: transform .15s var(--ease-out);
+  }
+  .src-btn:active { transform: scale(.95); }
+  .src-btn .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .src-btn .sub { color: var(--sub); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .src-btn .sub b { color: var(--text); font-size: 16px; }
+  .src-btn .chev { color: var(--sub); font-size: 11px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
+
+  /* album rows */
+  .album-list { display: grid; gap: 8px; margin-bottom: 18px; }
+  .album-row {
+    display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px 8px 8px;
+    border-radius: 16px; background: var(--bg); border-left: 5px solid var(--c); text-align: left;
+    transition: transform .15s var(--ease-out);
+  }
+  .center .album-row { background: var(--panel); }
+  .album-row:active { transform: scale(.98); }
+  .album-row .thumb { width: 48px; height: 48px; border-radius: 10px; overflow: hidden; background: var(--panel); flex: none; display: grid; place-items: center; color: var(--sub); font-size: 20px; font-weight: 900; }
+  .center .album-row .thumb { background: var(--bg); }
+  .album-row .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .album-row .meta { flex: 1; min-width: 0; }
+  .album-row .meta b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .album-row .meta span { font-size: 12px; color: var(--sub); font-weight: 600; }
+  .album-row .go { color: var(--sub); font-size: 18px; flex: none; }
+  .album-row.new { border-left-color: transparent; border: 2px dashed var(--line); }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .toolbar .pill-btn { height: 38px; font-size: 13px; padding: 0 14px; background: var(--bg); }
+  .toolbar .pill-btn.primary { background: var(--text); color: var(--bg); }
+  .back { width: 36px; height: 36px; border-radius: 18px; background: var(--bg); font-size: 20px; flex: none; }
+  .h2-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .h2-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .center[hidden] { display: none; }
   .hero h1 { font-size: 28px; margin: 0 0 8px; }
   .hero p { color: var(--sub); margin: 0 0 24px; line-height: 1.6; font-size: 15px; }
@@ -153,7 +191,6 @@
     width: 100%; height: 42px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel);
     color: var(--text); padding: 0 12px; font: inherit; font-size: 16px;
   }
-  .dir-row.off input[type=text], .dir-row.off .swatches { opacity: .35; pointer-events: none; }
   .swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .sw { width: 30px; height: 30px; border-radius: 50%; background: var(--s); border: 3px solid transparent; transition: transform .15s; }
   .sw.on { border-color: var(--text); transform: scale(1.1); }
@@ -190,9 +227,9 @@
 <body>
 <div class="app">
   <header>
-    <div class="count" id="count"></div>
+    <button class="src-btn" id="srcBtn" aria-label="仕分けるアルバムを選ぶ"></button>
     <div class="row">
-      <button class="icon-btn" id="openResults" aria-label="仕分け結果">
+      <button class="icon-btn" id="openAlbums" aria-label="アルバム">
         <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
       </button>
       <button class="icon-btn" id="openSettings" aria-label="設定">
@@ -206,14 +243,14 @@
     <div class="edge left" data-dir="left"></div>
     <div class="edge up" data-dir="up"></div>
     <div class="edge right" data-dir="right"></div>
-    <div class="edge down" data-dir="down"></div>
 
-    <div class="center" id="empty" hidden>
+    <div class="center" id="pick" hidden>
       <div class="hero pop-in">
         <div class="legend" id="legend"></div>
-        <h1>スワイプで仕分け</h1>
-        <p>写真を選んで、指で弾くだけ。<br>方向ごとの名前と色は ⚙ で変えられます。</p>
-        <button class="big" data-pick>写真を選ぶ</button>
+        <h1 id="pickTitle"></h1>
+        <p id="pickSub"></p>
+        <div class="album-list" id="pickList"></div>
+        <button class="big" data-pick="new">写真を選んで新しいアルバムを作る</button>
       </div>
     </div>
     <div class="center" id="done" hidden>
@@ -221,9 +258,11 @@
         <h1>ぜんぶ仕分けた 🎉</h1>
         <p id="doneSub"></p>
         <div class="summary" id="summary"></div>
+        <h3>次に仕分けるアルバム</h3>
+        <div class="album-list" id="nextList"></div>
         <div class="row" style="justify-content:center">
           <button class="pill-btn primary" id="doneResults">結果を見る</button>
-          <button class="pill-btn" data-pick>写真を追加</button>
+          <button class="pill-btn" data-act="endSession">別のアルバム</button>
         </div>
       </div>
     </div>
@@ -233,7 +272,7 @@
     <button class="icon-btn" id="undo" aria-label="ひとつ戻す" disabled>
       <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
     </button>
-    <button class="pill-btn" data-pick>
+    <button class="pill-btn" data-pick="">
       <svg viewBox="0 0 24 24" width="18" height="18" style="stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg>
       写真を追加
     </button>
@@ -246,23 +285,26 @@
     <div class="grabber"></div>
     <h2>設定 <button class="pill-btn" data-close>完了</button></h2>
     <div id="dirRows"></div>
-    <p class="note">「あとで」にした方向は、写真を山の一番下へ回します。<br>「なし」にした方向は引っ張っても戻ります。</p>
+    <p class="note">左・上・右の 3 つは仕分け先のアルバムです。消えずにずっと残ります。</p>
+    <h3>めくる順番</h3>
+    <div class="seg" id="orderSeg" style="background:var(--bg)">
+      <button data-shuffle="0">入っている順</button>
+      <button data-shuffle="1">シャッフル</button>
+    </div>
     <h3>データ</h3>
     <div class="row">
-      <button class="pill-btn" id="resetSort">仕分けをやり直す</button>
       <button class="pill-btn danger" id="clearAll">写真を全部消す</button>
     </div>
     <p class="note">写真はこの端末のブラウザ内だけに保存されます。どこにも送信されません。</p>
   </div>
 </div>
 
-<div class="sheet" id="results">
+<div class="sheet" id="albums">
   <div class="backdrop" data-close></div>
   <div class="panel">
     <div class="grabber"></div>
-    <h2>仕分け結果 <button class="pill-btn" data-close>閉じる</button></h2>
-    <div class="tabs" id="tabs"></div>
-    <div class="grid" id="grid"></div>
+    <h2 id="albumsHead"></h2>
+    <div id="albumsBody"></div>
     <div class="actions" id="actions"></div>
   </div>
 </div>
@@ -275,28 +317,65 @@
 (() => {
   'use strict';
 
-  // ---------- settings ----------
-  const DIRS = ['left', 'up', 'right', 'down'];
-  const ARROW = { left: '←', up: '↑', right: '→', down: '↓' };
-  const DIR_LABEL = { left: '左', up: '上', right: '右', down: '下' };
+  // ---------- albums ----------
+  // 左・上・右は固定の仕分け先アルバム（id はそのまま方向名）。ほかはユーザーが作る入力用アルバム。
+  const DIRS = ['left', 'up', 'right'];
+  const ARROW = { left: '←', up: '↑', right: '→' };
+  const DIR_LABEL = { left: '左', up: '上', right: '右' };
   const PRESETS = ['#ff5a5f', '#ff9f43', '#ffc53d', '#7bd88f', '#3ddcc8', '#4dabff', '#9b7bff', '#ff7ac6', '#8e8e93'];
-  const DEFAULTS = {
-    dirs: {
-      left:  { type: 'sort', name: '分からない',     color: '#ff5a5f' },
-      up:    { type: 'sort', name: '考えれば分かる', color: '#ffc53d' },
-      right: { type: 'sort', name: '0.5秒で分かる',  color: '#3ddcc8' },
-      down:  { type: 'skip', name: 'あとで',         color: '#8e8e93' },
-    },
+  const USER_COLORS = ['#4dabff', '#9b7bff', '#ff7ac6', '#ff9f43', '#7bd88f'];
+  const FIXED_DEFAULTS = {
+    left:  { name: '分からない',     color: '#ff5a5f' },
+    up:    { name: '考えれば分かる', color: '#ffc53d' },
+    right: { name: '0.5秒で分かる',  color: '#3ddcc8' },
   };
-  const SKEY = 'swipe-sort:settings:v1';
-  let settings;
-  try { settings = JSON.parse(localStorage.getItem(SKEY)) || structuredClone(DEFAULTS); }
-  catch { settings = structuredClone(DEFAULTS); }
-  for (const d of DIRS) settings.dirs[d] = { ...DEFAULTS.dirs[d], ...(settings.dirs?.[d] || {}) };
-  const saveSettings = () => localStorage.setItem(SKEY, JSON.stringify(settings));
-  const dirCfg = (d) => settings.dirs[d];
-  const enabled = (d) => dirCfg(d).type !== 'none';
-  const sortDirs = () => DIRS.filter((d) => dirCfg(d).type === 'sort');
+  const AKEY = 'swipe-sort:albums:v1';
+  const SESS_KEY = 'swipe-sort:session:v1';
+  const PKEY = 'swipe-sort:prefs:v1';
+  const OLD_SETTINGS_KEY = 'swipe-sort:settings:v1';
+  const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+  let albums = load(AKEY);
+  if (!Array.isArray(albums)) {
+    // 初回: 固定の 3 アルバムを作る（旧バージョンの方向名・色があれば引き継ぐ）
+    const old = load(OLD_SETTINGS_KEY);
+    albums = DIRS.map((d) => ({
+      id: d, fixed: true, created: 0,
+      name: old?.dirs?.[d]?.name || FIXED_DEFAULTS[d].name,
+      color: old?.dirs?.[d]?.color || FIXED_DEFAULTS[d].color,
+    }));
+  }
+  for (const d of DIRS) if (!albums.some((a) => a.id === d)) albums.push({ id: d, fixed: true, created: 0, ...FIXED_DEFAULTS[d] });
+  const saveAlbums = () => save(AKEY, albums);
+  saveAlbums();
+  const albumOf = (id) => albums.find((a) => a.id === id);
+  const dirCfg = (d) => albumOf(d);
+  const enabled = (d) => DIRS.includes(d);
+  const userAlbums = () => albums.filter((a) => !a.fixed).sort((a, b) => a.created - b.created);
+  const orderedAlbums = () => [...userAlbums(), ...DIRS.map(albumOf)];
+
+  function uniqueName(base) {
+    let name = base, i = 2;
+    while (albums.some((a) => a.name === name)) name = `${base} ${i++}`;
+    return name;
+  }
+  function defaultName() {
+    const d = new Date();
+    return uniqueName(`${d.getMonth() + 1}/${d.getDate()} の写真`);
+  }
+  function createAlbum(name) {
+    const a = { id: crypto.randomUUID(), fixed: false, created: Date.now(), name: uniqueName(name), color: USER_COLORS[userAlbums().length % USER_COLORS.length] };
+    albums.push(a); saveAlbums();
+    return a;
+  }
+
+  const prefs = { shuffle: false, ...(load(PKEY) || {}) };
+  const savePrefs = () => save(PKEY, prefs);
+
+  // 今の仕分け: source = 仕分け元アルバム、pending = まだめくっていない写真、done = この回で仕分けた写真と方向
+  let session = load(SESS_KEY);
+  const saveSession = () => save(SESS_KEY, session);
 
   // ---------- storage (IndexedDB) ----------
   let db;
@@ -319,9 +398,28 @@
   const urls = new Map();
   const urlOf = (p) => { if (!urls.has(p.id)) urls.set(p.id, URL.createObjectURL(p.blob)); return urls.get(p.id); };
   const byId = (id) => photos.find((p) => p.id === id);
-  const queue = () => photos.filter((p) => !p.cat).sort((a, b) => a.order - b.order);
   const nextOrder = () => photos.reduce((m, p) => Math.max(m, p.order), 0) + 1;
-  const countOf = (d) => photos.filter((p) => p.cat === d).length;
+  const photosIn = (aid) => photos.filter((p) => p.album === aid).sort((a, b) => a.order - b.order);
+  const countIn = (aid) => photos.filter((p) => p.album === aid).length;
+  const queue = () => session ? session.pending.map(byId).filter((p) => p && p.album === session.source) : [];
+  const doneCount = () => session ? Object.keys(session.done).length : 0;
+  const roundCount = (d) => session ? Object.values(session.done).filter((x) => x === d).length : 0;
+
+  function startSession(aid) {
+    const ids = photosIn(aid).map((p) => p.id);
+    if (!ids.length) { toast('このアルバムは空です'); return; }
+    if (prefs.shuffle) for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    session = { source: aid, pending: ids, done: {} };
+    history.length = 0;
+    saveSession();
+    stack.innerHTML = '';
+    render();
+  }
+  function endSession() {
+    session = null; history.length = 0; saveSession();
+    stack.innerHTML = '';
+    render();
+  }
 
   // ---------- dom ----------
   const $ = (s, r = document) => r.querySelector(s);
@@ -358,6 +456,7 @@
 
   // ---------- render ----------
   function render(opts = {}) {
+    if (session && !albumOf(session.source)) { session = null; saveSession(); }
     const q = queue();
     const top = q.slice(0, 3);
     const ids = new Set(top.map((p) => p.id));
@@ -391,38 +490,60 @@
         el._x = 0; el._y = 0; el._r = 0;
       }
     });
-    // keep z order correct for flying cards
     updateChrome();
   }
 
   function updateChrome() {
     const q = queue();
-    const total = photos.length;
-    $('#count').innerHTML = total ? `<b>${q.length}</b> / ${total} 枚` : '';
+    // 仕分け元が外から空にされたら、仕分けを終わらせる
+    if (session && q.length === 0 && doneCount() === 0) { session = null; saveSession(); }
+    const src = session && albumOf(session.source);
+    $('#srcBtn').innerHTML = src
+      ? `<span class="dot" style="--c:${src.color}"></span><span class="nm">${escapeHtml(src.name)}</span><span class="sub"><b>${q.length}</b> / ${q.length + doneCount()}</span><span class="chev">▼</span>`
+      : `<span class="nm">アルバムを選ぶ</span><span class="chev">▼</span>`;
     $('#undo').disabled = history.length === 0;
     for (const d of DIRS) {
       const c = dirCfg(d), e = edges[d];
       e.style.setProperty('--c', c.color);
-      e.classList.toggle('hidden', !enabled(d) || q.length === 0);
-      e.innerHTML = `<span>${escapeHtml(c.name)}</span>${c.type === 'sort' ? `<span class="n">${countOf(d)}</span>` : ''}`;
+      e.classList.toggle('hidden', q.length === 0);
+      e.innerHTML = `<span>${escapeHtml(c.name)}</span><span class="n">${roundCount(d)}</span>`;
     }
-    $('#empty').hidden = total !== 0;
-    $('#done').hidden = !(total > 0 && q.length === 0);
-    if (total > 0 && q.length === 0) renderDone();
+    $('#pick').hidden = !!session;
+    $('#done').hidden = !(session && q.length === 0);
+    if (!session) renderPick();
+    else if (q.length === 0) renderDone();
     renderLegend();
   }
 
+  function albumRow(a, attrs, sub) {
+    const first = photosIn(a.id)[0];
+    const thumb = first ? `<img loading="lazy" decoding="async" src="${urlOf(first)}" alt="">` : (a.fixed ? ARROW[a.id] : '');
+    return `<button class="album-row" ${attrs} style="--c:${a.color}">
+      <span class="thumb">${thumb}</span>
+      <span class="meta"><b>${a.fixed ? ARROW[a.id] + ' ' : ''}${escapeHtml(a.name)}</b><span>${sub ?? `${countIn(a.id)} 枚`}</span></span>
+      <span class="go">›</span></button>`;
+  }
+
+  function renderPick() {
+    const list = orderedAlbums().filter((a) => countIn(a.id) > 0);
+    $('#pickTitle').textContent = list.length ? 'どのアルバムを仕分ける？' : 'スワイプで仕分け';
+    $('#pickSub').innerHTML = list.length
+      ? '選んだアルバムの写真を ← ↑ → の<br>3 つのアルバムに仕分けます。'
+      : '写真を選ぶと新しいアルバムができます。<br>それを ← ↑ → の 3 つに仕分け、<br>できたアルバムをまた 3 つに仕分けられます。';
+    $('#pickList').innerHTML = list.map((a) => albumRow(a, `data-start="${a.id}"`)).join('');
+  }
+
   function renderLegend() {
-    const cell = (d) => enabled(d)
-      ? `<div style="background:${dirCfg(d).color}">${ARROW[d]}<br>${escapeHtml(dirCfg(d).name)}</div>`
-      : '<div class="blank"></div>';
-    $('#legend').innerHTML = `<div class="blank"></div>${cell('up')}<div class="blank"></div>${cell('left')}<div class="mid">✋</div>${cell('right')}<div class="blank"></div>${cell('down')}<div class="blank"></div>`;
+    const cell = (d) => `<div style="background:${dirCfg(d).color}">${ARROW[d]}<br>${escapeHtml(dirCfg(d).name)}</div>`;
+    $('#legend').innerHTML = `<div class="blank"></div>${cell('up')}<div class="blank"></div>${cell('left')}<div class="mid">✋</div>${cell('right')}`;
   }
 
   function renderDone() {
-    $('#summary').innerHTML = sortDirs().map((d) =>
-      `<div class="s" style="--c:${dirCfg(d).color}"><b>${countOf(d)}</b><span>${escapeHtml(dirCfg(d).name)}</span></div>`).join('');
-    $('#doneSub').textContent = `${photos.length} 枚を仕分けました`;
+    $('#summary').innerHTML = DIRS.map((d) =>
+      `<div class="s" style="--c:${dirCfg(d).color}"><b>${roundCount(d)}</b><span>${escapeHtml(dirCfg(d).name)}</span></div>`).join('');
+    $('#doneSub').textContent = `「${albumOf(session.source).name}」の ${doneCount()} 枚を仕分けました`;
+    $('#nextList').innerHTML = DIRS.map(albumOf).filter((a) => countIn(a.id) > 0)
+      .map((a) => albumRow(a, `data-start="${a.id}"`, `${countIn(a.id)} 枚をもう一度仕分ける`)).join('');
   }
 
   // ---------- drag ----------
@@ -458,7 +579,7 @@
     const hot = dir && p >= 1 ? dir : null;
     if (dir) {
       const c = dirCfg(dir).color;
-      tint.style.background = `radial-gradient(circle at ${dir === 'left' ? '0% 50%' : dir === 'right' ? '100% 50%' : dir === 'up' ? '50% 0%' : '50% 100%'}, ${c}, transparent 85%)`;
+      tint.style.background = `radial-gradient(circle at ${dir === 'left' ? '0% 50%' : dir === 'right' ? '100% 50%' : '50% 0%'}, ${c}, transparent 85%)`;
       tint.style.opacity = String(Math.min(1, p) * 0.55);
       stamp.textContent = dirCfg(dir).name;
       stamp.style.color = c;
@@ -510,10 +631,7 @@
   stage.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.pid) return;
     let x = e.clientX - drag.sx, y = e.clientY - drag.sy;
-    if (x > 0 && !enabled('right')) x = rubber(x);
-    if (x < 0 && !enabled('left')) x = rubber(x);
-    if (y > 0 && !enabled('down')) y = rubber(y);
-    if (y < 0 && !enabled('up')) y = rubber(y);
+    if (y > 0) y = rubber(y); // 下方向は仕分け先なし
     const now = performance.now();
     drag.samples.push({ t: now, x, y });
     while (drag.samples.length > 2 && now - drag.samples[0].t > 100) drag.samples.shift();
@@ -578,8 +696,7 @@
       const sx = dir === 'right' ? 1 : -1;
       return { x: sx * (w / 2 + cw), y: y + Math.max(-220, Math.min(220, vy * 220)), r: sx * 28 };
     }
-    const sy = dir === 'down' ? 1 : -1;
-    return { x: x + Math.max(-160, Math.min(160, vx * 220)), y: sy * (h / 2 + ch), r: (x / (w || 1)) * 30 };
+    return { x: x + Math.max(-160, Math.min(160, vx * 220)), y: -(h / 2 + ch), r: (x / (w || 1)) * 30 };
   }
 
   function commit(el, dir, vx = 0, vy = 0) {
@@ -592,16 +709,18 @@
     el.style.zIndex = '20';
     el.style.transition = `transform ${dur}ms cubic-bezier(.25,.6,.35,1), opacity ${dur}ms ease-in`;
     el.style.transform = cardTransform(t.x, t.y, t.r, 0.96);
-    el.style.opacity = dirCfg(dir).type === 'skip' ? '0' : '0.4';
+    el.style.opacity = '0.4';
     setTimeout(() => el.remove(), dur + 40);
     haptic(14);
     clearFeedback(null);
-    for (const d of DIRS) edges[d].classList.remove('hot');
 
     const p = byId(id);
-    history.push({ id, cat: p.cat, order: p.order, dir });
-    if (dirCfg(dir).type === 'skip') p.order = nextOrder();
-    else p.cat = dir;
+    history.push({ id, from: p.album, order: p.order, dir });
+    p.album = dir;
+    p.order = nextOrder();
+    session.pending = session.pending.filter((x) => x !== id);
+    session.done[id] = dir;
+    saveSession();
     dbPut(p);
     render();
     const e = edges[dir];
@@ -611,13 +730,13 @@
 
   function undo() {
     const h = history.pop();
-    if (!h) return;
+    if (!h || !session) return;
     const p = byId(h.id);
     if (!p) { updateChrome(); return; }
-    p.cat = h.cat; p.order = h.order;
-    // put it at the very front
-    const minOrder = Math.min(...photos.filter((x) => !x.cat && x.id !== p.id).map((x) => x.order), p.order + 1);
-    if (p.order >= minOrder) p.order = minOrder - 1;
+    p.album = h.from; p.order = h.order;
+    delete session.done[h.id];
+    session.pending = [h.id, ...session.pending.filter((x) => x !== h.id)];
+    saveSession();
     dbPut(p);
     haptic(10);
     render({ enter: { id: p.id, dir: h.dir } });
@@ -627,12 +746,12 @@
     const el = topCard();
     if (!el || !enabled(dir) || drag) return;
     cancelAnimationFrame(springRAF);
-    commit(el, dir, { left: -2, right: 2, up: 0, down: 0 }[dir], { up: -2, down: 2, left: 0, right: 0 }[dir]);
+    commit(el, dir, { left: -2, right: 2, up: 0 }[dir], { up: -2, left: 0, right: 0 }[dir]);
   }
 
   // ---------- celebration ----------
   function celebrate() {
-    const colors = sortDirs().map((d) => dirCfg(d).color);
+    const colors = DIRS.map((d) => dirCfg(d).color);
     const cv = document.createElement('canvas');
     cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:90';
     const dpr = devicePixelRatio || 1;
@@ -661,153 +780,209 @@
   }
 
   // ---------- add photos ----------
+  // data-pick="new" は新しいアルバム、data-pick="<id>" はそのアルバム、空なら仕分け中のアルバム（なければ新規）へ入れる
   const file = $('#file');
-  document.addEventListener('click', (e) => { if (e.target.closest('[data-pick]')) file.click(); });
+  let addTarget = null;
   file.addEventListener('change', async () => {
     const files = [...file.files];
     file.value = '';
     if (!files.length) return;
+    let target = addTarget && addTarget !== 'new' && albumOf(addTarget) ? addTarget : null;
+    const created = !target;
+    if (created) target = createAlbum(defaultName()).id;
     let order = nextOrder();
     const added = [];
     for (const f of files) {
-      const p = { id: crypto.randomUUID(), blob: f, name: f.name, type: f.type, order: order++, cat: null, added: Date.now() };
+      const p = { id: crypto.randomUUID(), blob: f, name: f.name, type: f.type, order: order++, album: target, added: Date.now() };
       added.push(p);
       await dbPut(p);
     }
     photos.push(...added);
-    render();
-    toast(`${added.length} 枚追加しました`);
+    toast(`「${albumOf(target).name}」に ${added.length} 枚追加しました`);
+    if (session && session.source === target) {
+      session.pending.push(...added.map((p) => p.id)); saveSession(); render();
+    } else if (!session && created && !$('.sheet.open')) {
+      startSession(target);
+    } else render();
+    if ($('#albums.open')) { if (created) albumView = target; renderAlbums(); }
+  });
+
+  // ---------- sheets ----------
+  function openSheet(id) { $('#' + id).classList.add('open'); }
+  function closeSheets() { $$('.sheet').forEach((s) => s.classList.remove('open')); render(); }
+
+  document.addEventListener('click', (e) => {
+    const pick = e.target.closest('[data-pick]');
+    if (pick) { addTarget = pick.dataset.pick || (session ? session.source : 'new'); file.click(); return; }
+    const start = e.target.closest('[data-start]');
+    if (start) { $$('.sheet').forEach((s) => s.classList.remove('open')); startSession(start.dataset.start); return; }
+    if (e.target.closest('[data-close]')) { closeSheets(); return; }
+    if (e.target.closest('[data-act="endSession"]')) endSession();
   });
 
   // ---------- settings sheet ----------
-  function openSheet(id) { $('#' + id).classList.add('open'); }
-  function closeSheets() { $$('.sheet').forEach((s) => s.classList.remove('open')); render(); }
-  $$('[data-close]').forEach((b) => b.addEventListener('click', closeSheets));
-
   function renderSettings() {
     $('#dirRows').innerHTML = DIRS.map((d) => {
       const c = dirCfg(d);
-      return `<div class="dir-row ${c.type === 'none' ? 'off' : ''}" data-dir="${d}" style="--c:${c.color}">
+      return `<div class="dir-row" data-dir="${d}" style="--c:${c.color}">
         <div class="dir-head">
           <div class="dir-arrow" aria-label="${DIR_LABEL[d]}">${ARROW[d]}</div>
-          <div class="seg">
-            ${[['sort', '仕分け'], ['skip', 'あとで'], ['none', 'なし']].map(([v, l]) => `<button data-type="${v}" class="${c.type === v ? 'on' : ''}">${l}</button>`).join('')}
-          </div>
+          <input type="text" value="${escapeHtml(c.name)}" maxlength="16" placeholder="${DIR_LABEL[d]}のアルバム名">
         </div>
-        <input type="text" value="${escapeHtml(c.name)}" maxlength="16" placeholder="${DIR_LABEL[d]}の名前">
         <div class="swatches">
           ${PRESETS.map((s) => `<button class="sw ${s.toLowerCase() === c.color.toLowerCase() ? 'on' : ''}" style="--s:${s}" data-color="${s}" aria-label="${s}"></button>`).join('')}
           <label class="sw-custom" aria-label="好きな色"><input type="color" value="${c.color}"></label>
         </div>
       </div>`;
     }).join('');
+    $$('#orderSeg button').forEach((b) => b.classList.toggle('on', (b.dataset.shuffle === '1') === prefs.shuffle));
   }
 
   $('#dirRows').addEventListener('click', (e) => {
     const row = e.target.closest('.dir-row'); if (!row) return;
-    const d = row.dataset.dir;
-    const t = e.target.closest('[data-type]');
-    const sw = e.target.closest('[data-color]');
-    if (t) { dirCfg(d).type = t.dataset.type; }
-    else if (sw) { dirCfg(d).color = sw.dataset.color; }
-    else return;
-    saveSettings(); renderSettings(); updateChrome(); haptic(6);
+    const sw = e.target.closest('[data-color]'); if (!sw) return;
+    dirCfg(row.dataset.dir).color = sw.dataset.color;
+    saveAlbums(); renderSettings(); updateChrome(); haptic(6);
   });
   $('#dirRows').addEventListener('input', (e) => {
     const row = e.target.closest('.dir-row'); if (!row) return;
     const d = row.dataset.dir;
-    if (e.target.type === 'text') { dirCfg(d).name = e.target.value.trim() || DIR_LABEL[d]; saveSettings(); updateChrome(); }
+    if (e.target.type === 'text') { dirCfg(d).name = e.target.value.trim() || DIR_LABEL[d]; saveAlbums(); updateChrome(); }
     if (e.target.type === 'color') {
-      dirCfg(d).color = e.target.value; saveSettings();
+      dirCfg(d).color = e.target.value; saveAlbums();
       row.style.setProperty('--c', e.target.value);
       $$('.sw', row).forEach((s) => s.classList.remove('on'));
       updateChrome();
     }
   });
+  $('#orderSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-shuffle]'); if (!b) return;
+    prefs.shuffle = b.dataset.shuffle === '1'; savePrefs(); renderSettings(); haptic(6);
+  });
 
   $('#openSettings').addEventListener('click', () => { renderSettings(); openSheet('settings'); });
 
-  $('#resetSort').addEventListener('click', async () => {
-    if (!photos.length || !confirm('全部の写真を未仕分けに戻しますか？')) return;
-    let o = 1;
-    for (const p of [...photos].sort((a, b) => a.added - b.added || a.order - b.order)) { p.cat = null; p.order = o++; await dbPut(p); }
-    history.length = 0;
-    closeSheets(); toast('最初からやり直します');
-  });
   $('#clearAll').addEventListener('click', async () => {
-    if (!photos.length || !confirm('このアプリ内の写真を全部消しますか？（写真アプリの元写真は消えません）')) return;
+    if (!photos.length || !confirm('このアプリ内の写真と、自分で作ったアルバムを全部消しますか？（左・上・右のアルバムは空にして残します。写真アプリの元写真は消えません）')) return;
     await dbClear();
     for (const u of urls.values()) URL.revokeObjectURL(u);
     urls.clear(); photos = []; history.length = 0;
+    albums = albums.filter((a) => a.fixed); saveAlbums();
+    session = null; saveSession();
     stack.innerHTML = '';
     closeSheets(); toast('消しました');
   });
 
-  // ---------- results sheet ----------
-  let activeTab = null;
+  // ---------- albums sheet ----------
+  let albumView = null; // null = 一覧、id = そのアルバムの中身
   const selected = new Set();
-  const tabList = () => [...sortDirs(), ...DIRS.filter((d) => dirCfg(d).type !== 'sort' && countOf(d) > 0), 'none'];
-  const tabName = (t) => (t === 'none' ? '未仕分け' : dirCfg(t).name);
-  const tabColor = (t) => (t === 'none' ? '#9a9aab' : dirCfg(t).color);
-  const photosOf = (t) => photos.filter((p) => (t === 'none' ? !p.cat : p.cat === t)).sort((a, b) => a.order - b.order);
 
-  function renderResults() {
-    const tabs = tabList();
-    if (!tabs.includes(activeTab)) activeTab = tabs[0];
-    $('#tabs').innerHTML = tabs.map((t) =>
-      `<button class="tab ${t === activeTab ? 'on' : ''}" data-tab="${t}" style="--c:${tabColor(t)}"><span class="dot"></span>${escapeHtml(tabName(t))} ${photosOf(t).length}</button>`).join('');
-    const list = photosOf(activeTab);
-    $('#grid').innerHTML = list.length
-      ? list.map((p) => `<button class="th ${selected.has(p.id) ? 'sel' : ''}" data-id="${p.id}"><img loading="lazy" decoding="async" src="${urlOf(p)}" alt=""></button>`).join('')
-      : '<div class="grid-empty">まだありません</div>';
+  function renderAlbums() {
+    if (albumView && !albumOf(albumView)) albumView = null;
+    albumView ? renderAlbumDetail() : renderAlbumList();
+  }
+
+  function renderAlbumList() {
+    $('#albumsHead').innerHTML = `<span>アルバム</span><button class="pill-btn" data-close>閉じる</button>`;
+    const mine = userAlbums();
+    $('#albumsBody').innerHTML =
+      `<h3 style="margin-top:0">仕分け元</h3><div class="album-list">` +
+      mine.map((a) => albumRow(a, `data-open="${a.id}"`)).join('') +
+      `<button class="album-row new" data-act="newAlbum"><span class="thumb">＋</span><span class="meta"><b>新しいアルバム</b><span>名前を付けて作る</span></span></button></div>` +
+      `<h3>仕分け先（固定）</h3><div class="album-list">` +
+      DIRS.map((d) => albumRow(albumOf(d), `data-open="${d}"`)).join('') + `</div>`;
+    $('#actions').innerHTML = '';
+    $('#actions').hidden = true;
+  }
+
+  function renderAlbumDetail() {
+    const a = albumOf(albumView);
+    const list = photosIn(a.id);
+    $('#albumsHead').innerHTML = `<span class="h2-title"><button class="back" data-act="back" aria-label="戻る">‹</button><span class="dot" style="--c:${a.color}"></span><span>${a.fixed ? ARROW[a.id] + ' ' : ''}${escapeHtml(a.name)}</span></span><button class="pill-btn" data-close>閉じる</button>`;
+    $('#albumsBody').innerHTML =
+      `<div class="toolbar">
+        ${list.length ? `<button class="pill-btn primary" data-start="${a.id}">この ${list.length} 枚を仕分ける</button>` : ''}
+        <button class="pill-btn" data-pick="${a.id}">写真を追加</button>
+        <button class="pill-btn" data-act="rename">名前を変える</button>
+        ${a.fixed ? '' : '<button class="pill-btn danger" data-act="deleteAlbum">アルバムを消す</button>'}
+      </div>
+      <div class="grid" id="grid">${list.length
+        ? list.map((p) => `<button class="th ${selected.has(p.id) ? 'sel' : ''}" data-id="${p.id}"><img loading="lazy" decoding="async" src="${urlOf(p)}" alt=""></button>`).join('')
+        : '<div class="grid-empty">まだありません</div>'}</div>`;
     renderActions();
   }
 
   function renderActions() {
     const a = $('#actions');
+    const cur = albumOf(albumView);
+    const n = photosIn(cur.id).length;
+    a.hidden = false;
     if (selected.size) {
-      const dests = [...sortDirs(), 'none'].filter((t) => t !== activeTab);
+      const dests = orderedAlbums().filter((x) => x.id !== cur.id);
       a.innerHTML = `<button class="pill-btn" data-act="clear">選択解除 (${selected.size})</button>` +
-        dests.map((t) => `<button class="pill-btn" data-move="${t}" style="--c:${tabColor(t)}"><span class="dot"></span>${escapeHtml(tabName(t))}へ</button>`).join('') +
+        dests.map((x) => `<button class="pill-btn" data-move="${x.id}" style="--c:${x.color}"><span class="dot"></span>${escapeHtml(x.name)}へ</button>`).join('') +
         `<button class="pill-btn danger" data-act="delete">削除</button>`;
-    } else {
-      const n = photosOf(activeTab).length;
-      a.innerHTML = n
-        ? `<button class="pill-btn primary" data-act="share">「${escapeHtml(tabName(activeTab))}」${n} 枚を保存・共有</button><span class="note" style="align-self:center">タップで選んで移動・削除</span>`
-        : '';
-    }
+    } else if (n) {
+      a.innerHTML = `<button class="pill-btn primary" data-act="share">${n} 枚を保存・共有</button><span class="note" style="align-self:center">タップで選んで移動・削除</span>`;
+    } else { a.innerHTML = ''; a.hidden = true; }
   }
 
-  $('#tabs').addEventListener('click', (e) => {
-    const t = e.target.closest('[data-tab]'); if (!t) return;
-    activeTab = t.dataset.tab; selected.clear(); renderResults();
-  });
-  $('#grid').addEventListener('click', (e) => {
-    const th = e.target.closest('.th'); if (!th) return;
-    const id = th.dataset.id;
-    selected.has(id) ? selected.delete(id) : selected.add(id);
-    th.classList.toggle('sel'); haptic(5); renderActions();
-  });
-  $('#actions').addEventListener('click', async (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.move) {
-      const to = b.dataset.move;
+  $('#albums').addEventListener('click', async (e) => {
+    const open = e.target.closest('[data-open]');
+    if (open) { albumView = open.dataset.open; selected.clear(); renderAlbums(); $('#albums .panel').scrollTop = 0; return; }
+    const th = e.target.closest('.th');
+    if (th) {
+      const id = th.dataset.id;
+      selected.has(id) ? selected.delete(id) : selected.add(id);
+      th.classList.toggle('sel'); haptic(5); renderActions();
+      return;
+    }
+    const mv = e.target.closest('[data-move]');
+    if (mv) {
+      const to = mv.dataset.move;
       let o = nextOrder();
-      for (const id of selected) { const p = byId(id); p.cat = to === 'none' ? null : to; if (!p.cat) p.order = o++; await dbPut(p); }
-      toast(`${selected.size} 枚を「${tabName(to)}」へ`); selected.clear(); history.length = 0; renderResults(); updateChrome();
-    } else if (b.dataset.act === 'clear') { selected.clear(); renderResults(); }
-    else if (b.dataset.act === 'delete') {
+      for (const id of selected) { const p = byId(id); p.album = to; p.order = o++; await dbPut(p); }
+      toast(`${selected.size} 枚を「${albumOf(to).name}」へ`);
+      selected.clear(); history.length = 0; renderAlbums(); updateChrome();
+      return;
+    }
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'back') { albumView = null; selected.clear(); renderAlbums(); }
+    else if (act === 'newAlbum') {
+      const name = prompt('新しいアルバムの名前', defaultName());
+      if (name == null || !name.trim()) return;
+      albumView = createAlbum(name.trim()).id; selected.clear(); renderAlbums(); updateChrome();
+    } else if (act === 'rename') {
+      const a = albumOf(albumView);
+      const name = prompt('アルバムの名前', a.name);
+      if (name == null || !name.trim()) return;
+      a.name = name.trim(); saveAlbums(); renderAlbums(); updateChrome();
+    } else if (act === 'deleteAlbum') {
+      const a = albumOf(albumView), list = photosIn(a.id);
+      if (!confirm(list.length ? `「${a.name}」と中の写真 ${list.length} 枚を消しますか？` : `「${a.name}」を消しますか？`)) return;
+      await removePhotos(list.map((p) => p.id));
+      albums = albums.filter((x) => x.id !== a.id); saveAlbums();
+      if (session && session.source === a.id) { session = null; saveSession(); stack.innerHTML = ''; }
+      albumView = null; renderAlbums(); render();
+    } else if (act === 'clear') { selected.clear(); renderAlbums(); }
+    else if (act === 'delete') {
       if (!confirm(`${selected.size} 枚をこのアプリから消しますか？`)) return;
-      for (const id of selected) { await dbDel(id); URL.revokeObjectURL(urls.get(id)); urls.delete(id); }
-      photos = photos.filter((p) => !selected.has(p.id)); selected.clear(); history.length = 0; renderResults(); updateChrome();
-    } else if (b.dataset.act === 'share') shareTab(activeTab);
+      await removePhotos([...selected]);
+      selected.clear(); history.length = 0; renderAlbums(); render();
+    } else if (act === 'share') shareAlbum(albumView);
   });
 
-  async function shareTab(t) {
-    const list = photosOf(t);
+  async function removePhotos(ids) {
+    const set = new Set(ids);
+    for (const id of set) { await dbDel(id); if (urls.has(id)) URL.revokeObjectURL(urls.get(id)); urls.delete(id); }
+    photos = photos.filter((p) => !set.has(p.id));
+  }
+
+  async function shareAlbum(aid) {
+    const list = photosIn(aid);
     const files = list.map((p, i) => p.blob instanceof File ? p.blob : new File([p.blob], p.name || `photo-${i + 1}.jpg`, { type: p.type || p.blob.type || 'image/jpeg' }));
     if (navigator.canShare && navigator.canShare({ files })) {
-      try { await navigator.share({ files, title: tabName(t) }); } catch {}
+      try { await navigator.share({ files, title: albumOf(aid).name }); } catch {}
       return;
     }
     for (const f of files) {
@@ -817,15 +992,16 @@
     }
   }
 
-  const openResults = () => { selected.clear(); renderResults(); openSheet('results'); };
-  $('#openResults').addEventListener('click', openResults);
-  $('#doneResults').addEventListener('click', openResults);
+  const openAlbums = (view = null) => { albumView = view; selected.clear(); renderAlbums(); openSheet('albums'); };
+  $('#openAlbums').addEventListener('click', () => openAlbums());
+  $('#srcBtn').addEventListener('click', () => openAlbums());
+  $('#doneResults').addEventListener('click', () => openAlbums());
   $('#undo').addEventListener('click', undo);
 
   // ---------- keyboard ----------
   document.addEventListener('keydown', (e) => {
     if ($('.sheet.open')) { if (e.key === 'Escape') closeSheets(); return; }
-    const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+    const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up' };
     if (map[e.key]) { e.preventDefault(); flick(map[e.key]); }
     if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); undo(); }
   });
@@ -834,11 +1010,24 @@
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  // 旧バージョン（cat で方向を持っていた写真）をアルバムへ移す
+  async function migrate() {
+    let inbox = null;
+    for (const p of photos) {
+      if (p.album && albumOf(p.album)) continue;
+      if (DIRS.includes(p.cat)) p.album = p.cat;
+      else p.album = (inbox ||= createAlbum('未仕分け')).id;
+      delete p.cat;
+      await dbPut(p);
+    }
+  }
+
   // ---------- boot ----------
   (async () => {
     try {
       db = await openDB();
       photos = await dbAll();
+      await migrate();
     } catch (err) {
       toast('保存領域を開けませんでした');
       console.error(err);

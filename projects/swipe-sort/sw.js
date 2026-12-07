@@ -1,5 +1,5 @@
 // オフラインでも開けるように、アプリ本体だけキャッシュする（写真は IndexedDB）
-const CACHE = 'swipe-sort-v1';
+const CACHE = 'swipe-sort-v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
