@@ -31,10 +31,40 @@ struct HomeView: View {
                     Text("仕分けたあとのアルバムを、また仕分け元にして繰り返せます。")
                 }
 
-                Section("ほかのアルバム") {
+                Section {
                     ForEach(store.otherAlbums) { a in
                         Button { begin(a) } label: {
                             AlbumRow(title: a.title, count: a.count, color: Color(white: 0.25), badge: a.isSmart ? "★" : nil)
+                        }
+                        .swipeActions(edge: .trailing) {
+                            Button {
+                                withAnimation { store.setHidden(a.id, true) }
+                            } label: { Label("隠す", systemImage: "eye.slash") }
+                            .tint(.gray)
+                        }
+                    }
+                } header: {
+                    Text("ほかのアルバム")
+                } footer: {
+                    if !store.otherAlbums.isEmpty {
+                        Text("左にスワイプすると、そのアルバムを隠せます。")
+                    }
+                }
+
+                if !store.hiddenAlbums.isEmpty {
+                    Section {
+                        DisclosureGroup("隠したアルバム（\(store.hiddenAlbums.count)）") {
+                            ForEach(store.hiddenAlbums) { a in
+                                HStack {
+                                    Text(a.title).foregroundStyle(Color.sub).lineLimit(1)
+                                    Spacer()
+                                    Button("表示する") {
+                                        withAnimation { store.setHidden(a.id, false) }
+                                    }
+                                    .font(.subheadline.weight(.semibold))
+                                    .buttonStyle(.borderless)
+                                }
+                            }
                         }
                     }
                 }

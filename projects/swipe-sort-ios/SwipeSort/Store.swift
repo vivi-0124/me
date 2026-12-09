@@ -14,6 +14,7 @@ final class Store: NSObject, ObservableObject {
         static let slots = "slots.v1"
         static let session = "session.v1"
         static let shuffle = "shuffle.v1"
+        static let hidden = "hiddenAlbums.v1"
     }
 
     @Published private(set) var auth: PHAuthorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
@@ -23,6 +24,8 @@ final class Store: NSObject, ObservableObject {
     @Published private(set) var session: SessionState? { didSet { save(session, Keys.session) } }
     @Published var shuffle: Bool { didSet { UserDefaults.standard.set(shuffle, forKey: Keys.shuffle) } }
     @Published var message: String?
+    /// ホームの「ほかのアルバム」に出さないアルバム
+    @Published private(set) var hiddenIDs: Set<String> { didSet { UserDefaults.standard.set(Array(hiddenIDs), forKey: Keys.hidden) } }
 
     let imageManager = PHCachingImageManager()
     let imageCache = NSCache<NSString, UIImage>()
@@ -45,6 +48,7 @@ final class Store: NSObject, ObservableObject {
         slots = s
         session = (d.data(forKey: Keys.session)).flatMap { try? JSONDecoder().decode(SessionState.self, from: $0) }
         shuffle = d.bool(forKey: Keys.shuffle)
+        hiddenIDs = Set(d.stringArray(forKey: Keys.hidden) ?? [])
         super.init()
         imageCache.countLimit = 40
     }
@@ -185,10 +189,20 @@ final class Store: NSObject, ObservableObject {
     /// 仕分け先に選べるアルバム（写真を入れられる普通のアルバム）
     var assignableAlbums: [AlbumInfo] { albums.filter { !$0.isSmart && $0.canAdd } }
 
-    /// 固定の 3 つ以外のアルバム
+    /// 固定の 3 つ以外で、隠していないアルバム
     var otherAlbums: [AlbumInfo] {
         let fixed = Set(Dir.allCases.compactMap { slots[$0]?.albumID })
-        return albums.filter { !fixed.contains($0.id) }
+        return albums.filter { !fixed.contains($0.id) && !hiddenIDs.contains($0.id) }
+    }
+
+    /// 隠したアルバム（写真アプリで消されたものは出さない）
+    var hiddenAlbums: [AlbumInfo] {
+        let fixed = Set(Dir.allCases.compactMap { slots[$0]?.albumID })
+        return albums.filter { !fixed.contains($0.id) && hiddenIDs.contains($0.id) }
+    }
+
+    func setHidden(_ id: String, _ hidden: Bool) {
+        if hidden { hiddenIDs.insert(id) } else { hiddenIDs.remove(id) }
     }
 
     func assign(_ dir: Dir, albumID: String) {
