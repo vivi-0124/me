@@ -269,9 +269,9 @@ final class Store: NSObject, ObservableObject {
 
     func isFixed(_ albumID: String) -> Bool { dir(ofAlbum: albumID) != nil }
 
-    /// 固定アルバムを仕分け元にするとき、下スワイプの行き先に選べるアルバム（隠したアルバムも含む）
+    /// 固定アルバムを仕分け元にするとき、下スワイプの行き先に選べるアルバム（隠したアルバムは出さない）
     func downCandidates(for sourceID: String) -> [AlbumInfo] {
-        albums.filter { !$0.isSmart && $0.canAdd && $0.id != sourceID && !isFixed($0.id) }
+        albums.filter { !$0.isSmart && $0.canAdd && $0.id != sourceID && !isFixed($0.id) && !hiddenIDs.contains($0.id) }
     }
 
     /// 下スワイプの行き先の名前。写真アプリで名前を変えられても追いかける
