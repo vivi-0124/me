@@ -85,7 +85,7 @@ struct PermissionView: View {
     }
 }
 
-/// 4 方向の色見本（左・上・右は仕分け先、下は仕分け元に戻す）
+/// 4 方向の色見本（左・上・右は仕分け先、下は元に戻す）
 struct Legend: View {
     @EnvironmentObject private var store: Store
 
@@ -105,7 +105,7 @@ struct Legend: View {
             }
             GridRow {
                 Color.clear.frame(width: 72, height: 64)
-                cell(arrow: "↓", title: Target.backTitle, color: Target.backColor)
+                cell(arrow: "↓", title: "元に戻す", color: Target.backColor)
                 Color.clear.frame(width: 72, height: 64)
             }
         }

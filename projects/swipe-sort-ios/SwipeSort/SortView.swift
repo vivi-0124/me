@@ -14,6 +14,8 @@ struct SortView: View {
 
     @State private var flying: [FlyingCard] = []
     @State private var hot: Target?
+    /// 固定アルバムで次を始めるとき、下の行き先を選ぶ
+    @State private var choosingDown: AlbumInfo?
     @State private var bumped: Dir?
     @State private var confettiStart: Date?
     @State private var stage: CGSize = .zero
@@ -31,13 +33,14 @@ struct SortView: View {
         switch t {
         case .dest(let d): store.title(for: d)
         case .back: Target.backTitle
+        case .down: store.session.map { store.downTitle($0) } ?? ""
         }
     }
 
     private func color(_ t: Target) -> Color {
         switch t {
         case .dest(let d): store.color(for: d)
-        case .back: Target.backColor
+        case .back, .down: Target.backColor
         }
     }
 
@@ -92,7 +95,18 @@ struct SortView: View {
         .onAppear { Haptics.prepare() }
         .onChange(of: store.session?.remaining.prefix(6).map { $0 } ?? []) { _, ids in prefetch(ids) }
         .onChange(of: stage) { _, _ in prefetch(store.session?.remaining.prefix(6).map { $0 } ?? []) }
+        .sheet(item: $choosingDown) { a in
+            DownPicker(source: a) { downID in
+                choosingDown = nil
+                start(albumID: a.id, downID: downID)
+            }
+        }
         .toast()
+    }
+
+    /// 下スワイプの行き先。固定アルバムが仕分け元なら選んだアルバムへ、それ以外は仕分け元に戻す
+    private func downTarget(_ s: SessionState?) -> Target {
+        s?.downID != nil ? .down : .back
     }
 
     // MARK: - 上下のバー
@@ -195,7 +209,7 @@ struct SortView: View {
     private func edges(_ s: SessionState) -> some View {
         ZStack {
             edge(.dest(.up), s).frame(maxHeight: .infinity, alignment: .top).padding(.top, 2)
-            edge(.back, s).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 2)
+            edge(downTarget(s), s).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 2)
             edge(.dest(.left), s)
                 .fixedSize()
                 .rotationEffect(.degrees(-90))
@@ -224,6 +238,11 @@ struct SortView: View {
                     .opacity(0.8)
                     .contentTransition(.numericText())
                     .scaleEffect(bumped == d ? 1.8 : 1)
+            } else if t == .down {
+                Text("\(s.downCount)")
+                    .monospacedDigit()
+                    .opacity(0.8)
+                    .contentTransition(.numericText())
             }
         }
         .font(.system(size: 14, weight: .heavy))
@@ -272,7 +291,7 @@ struct SortView: View {
         if ax > ay {
             return (.dest(o.width > 0 ? .right : .left), min(1.4, ax / (stage.width * 0.26)))
         }
-        return (o.height < 0 ? .dest(.up) : .back, min(1.4, ay / (stage.height * 0.18)))
+        return (o.height < 0 ? .dest(.up) : downTarget(store.session), min(1.4, ay / (stage.height * 0.18)))
     }
 
     private func release(velocity v: CGSize) {
@@ -280,12 +299,12 @@ struct SortView: View {
         var target: Target? = p >= 1 ? dir : nil
         if target == nil, hypot(v.width, v.height) > 550 {
             // はじいた速さでも決める
-            let vdir: Target = abs(v.width) > abs(v.height) ? .dest(v.width > 0 ? .right : .left) : (v.height < 0 ? .dest(.up) : .back)
+            let vdir: Target = abs(v.width) > abs(v.height) ? .dest(v.width > 0 ? .right : .left) : (v.height < 0 ? .dest(.up) : downTarget(store.session))
             let along: CGFloat = switch vdir {
             case .dest(.right): offset.width
             case .dest(.left): -offset.width
             case .dest(.up): -offset.height
-            case .back: offset.height
+            case .back, .down: offset.height
             }
             if along > 20 { target = vdir }
         }
@@ -309,7 +328,7 @@ struct SortView: View {
         case .dest(.up):
             return CGSize(width: o.width + max(-160, min(160, v.width * 0.22)),
                           height: -(stage.height / 2 + cardSize.height + 60))
-        case .back:
+        case .back, .down:
             return CGSize(width: o.width + max(-160, min(160, v.width * 0.22)),
                           height: stage.height / 2 + cardSize.height + 60)
         }
@@ -340,6 +359,7 @@ struct SortView: View {
             switch target {
             case .dest(let d): store.commit(d)
             case .back: store.sendBack()
+            case .down: store.commitDown()
             }
         }
         DispatchQueue.main.async {
@@ -388,8 +408,17 @@ struct SortView: View {
     }
 
     private func start(albumID: String) {
+        // 固定アルバムを仕分け元にするときは、下の行き先を先に選ぶ
+        if store.isFixed(albumID), let a = store.albums.first(where: { $0.id == albumID }) {
+            choosingDown = a
+            return
+        }
+        start(albumID: albumID, downID: nil)
+    }
+
+    private func start(albumID: String, downID: String?) {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-            store.startSession(albumID: albumID)
+            store.startSession(albumID: albumID, downID: downID)
         }
         offset = .zero
     }

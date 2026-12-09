@@ -259,18 +259,38 @@ final class Store: NSObject, ObservableObject {
             guard let id = slots[dir]?.albumID, let c = collection(id) else { continue }
             m[id] = Set(assetIDs(in: c))
         }
+        if let id = session?.downID, m[id] == nil, let c = collection(id) {
+            m[id] = Set(assetIDs(in: c))
+        }
         destMembers = m
     }
 
     // MARK: - 仕分け
 
-    func startSession(albumID: String) {
+    func isFixed(_ albumID: String) -> Bool { dir(ofAlbum: albumID) != nil }
+
+    /// 固定アルバムを仕分け元にするとき、下スワイプの行き先に選べるアルバム（隠したアルバムも含む）
+    func downCandidates(for sourceID: String) -> [AlbumInfo] {
+        albums.filter { !$0.isSmart && $0.canAdd && $0.id != sourceID && !isFixed($0.id) }
+    }
+
+    /// 下スワイプの行き先の名前。写真アプリで名前を変えられても追いかける
+    func downTitle(_ s: SessionState) -> String {
+        s.downID.flatMap { id in albums.first { $0.id == id }?.title } ?? s.downTitle ?? "選んだアルバム"
+    }
+
+    func startSession(albumID: String, downID: String? = nil) {
         guard let c = collection(albumID) else { return }
         let o = Store.imageOnly
         o.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
         var ids = assetIDs(in: c, options: o)
         if shuffle { ids.shuffle() }
-        session = SessionState(sourceID: albumID, sourceTitle: c.localizedTitle ?? "名称未設定", remaining: ids, total: ids.count)
+        var s = SessionState(sourceID: albumID, sourceTitle: c.localizedTitle ?? "名称未設定", remaining: ids, total: ids.count)
+        if let downID, let d = collection(downID) {
+            s.downID = downID
+            s.downTitle = d.localizedTitle
+        }
+        session = s
         loadDestMembers()
     }
 
@@ -287,15 +307,27 @@ final class Store: NSObject, ObservableObject {
     }
 
     func commit(_ dir: Dir) {
-        guard var s = session, !s.remaining.isEmpty, let destID = slots[dir]?.albumID else { return }
+        guard let destID = slots[dir]?.albumID else { return }
+        move(to: destID, dir: dir)
+    }
+
+    /// 下スワイプで、始めるときに選んだアルバムへ移す
+    func commitDown() {
+        guard let destID = session?.downID else { return }
+        move(to: destID, dir: nil)
+    }
+
+    private func move(to destID: String, dir: Dir?) {
+        guard var s = session, !s.remaining.isEmpty else { return }
         let assetID = s.remaining.removeFirst()
         let same = destID == s.sourceID
         let already = destMembers[destID]?.contains(assetID) ?? false
         let canRemove = !same && (collection(s.sourceID)?.canPerform(.removeContent) ?? false)
-        let move = Move(assetID: assetID, dir: dir, destID: destID, addedToDest: !same && !already, removedFromSource: canRemove)
+        let move = Move(assetID: assetID, dir: dir, destID: destID, addedToDest: !same && !already, removedFromSource: canRemove,
+                        toDown: dir == nil ? true : nil)
         s.history.append(move)
         if s.history.count > 300 { s.history.removeFirst(s.history.count - 300) }
-        s.counts[dir.rawValue, default: 0] += 1
+        s.counts[dir?.rawValue ?? SessionState.downKey, default: 0] += 1
         session = s
         if move.addedToDest { destMembers[destID, default: []].insert(assetID) }
         enqueue(asset: assetID, add: move.addedToDest ? destID : nil, remove: move.removedFromSource ? s.sourceID : nil)
@@ -317,11 +349,12 @@ final class Store: NSObject, ObservableObject {
     @discardableResult
     func undo() -> Target? {
         guard var s = session, let m = s.history.popLast() else { return nil }
-        if m.dir == nil, let i = s.remaining.lastIndex(of: m.assetID) {
+        if m.target == .back, let i = s.remaining.lastIndex(of: m.assetID) {
             s.remaining.remove(at: i) // 山の最後に回した写真を先頭へ戻す
         }
         s.remaining.insert(m.assetID, at: 0)
         if let d = m.dir { s.counts[d.rawValue] = max(0, s.count(d) - 1) }
+        if m.target == .down { s.counts[SessionState.downKey] = max(0, s.downCount - 1) }
         session = s
         if m.addedToDest { destMembers[m.destID]?.remove(m.assetID) }
         enqueue(asset: m.assetID, add: m.removedFromSource ? s.sourceID : nil, remove: m.addedToDest ? m.destID : nil)

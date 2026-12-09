@@ -6,6 +6,10 @@ struct HomeView: View {
     @State private var showSort = false
     @State private var showSettings = false
     @State private var pending: AlbumInfo?
+    /// 固定アルバムを仕分け元にするとき、下の行き先を選ぶ
+    @State private var choosingDown: AlbumInfo?
+    /// 行き先を選んだら、シートが閉じたあとに仕分け画面を開く
+    @State private var openSortAfterSheet = false
 
     var body: some View {
         NavigationStack {
@@ -82,6 +86,15 @@ struct HomeView: View {
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(item: $choosingDown, onDismiss: {
+                if openSortAfterSheet { openSortAfterSheet = false; showSort = true }
+            }) { a in
+                DownPicker(source: a) { downID in
+                    store.startSession(albumID: a.id, downID: downID)
+                    openSortAfterSheet = true
+                    choosingDown = nil
+                }
+            }
             .fullScreenCover(isPresented: $showSort) { SortView() }
             .confirmationDialog(
                 "仕分けの途中です",
@@ -125,6 +138,10 @@ struct HomeView: View {
     }
 
     private func start(_ a: AlbumInfo) {
+        if store.isFixed(a.id) {
+            choosingDown = a
+            return
+        }
         store.startSession(albumID: a.id)
         showSort = true
     }

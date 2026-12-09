@@ -49,10 +49,13 @@ enum Dir: String, CaseIterable, Codable, Identifiable {
     }
 }
 
-/// カードを送る先。`.dest` は左・上・右のアルバム、`.back` は下スワイプで仕分け元に戻して山の最後に回す。
+/// カードを送る先。`.dest` は左・上・右のアルバム。
+/// 下スワイプは、仕分け元が固定アルバムなら `.down`（始めるときに選んだアルバムへ移す）、
+/// それ以外なら `.back`（仕分け元に残して山の最後に回す）。
 enum Target: Equatable {
     case dest(Dir)
     case back
+    case down
 
     static let backTitle = "仕分け元に戻す"
     static let backColor = Color(hex: "#8e8e93")
@@ -60,7 +63,7 @@ enum Target: Equatable {
     var unitPoint: UnitPoint {
         switch self {
         case .dest(let d): d.unitPoint
-        case .back: .bottom
+        case .back, .down: .bottom
         }
     }
 }
@@ -76,13 +79,18 @@ struct Slot: Codable, Equatable {
 /// 1 回のスワイプで写真アプリに何をしたか。戻すときに逆の操作をする。
 struct Move: Codable, Equatable {
     var assetID: String
-    /// nil は下スワイプ（仕分け元に戻して山の最後に回した）
+    /// nil は下スワイプ
     var dir: Dir?
     var destID: String
     var addedToDest: Bool
     var removedFromSource: Bool
+    /// 下スワイプで、選んだアルバムへ移したとき true。nil / false で dir も nil なら山の最後に回した
+    var toDown: Bool?
 
-    var target: Target { dir.map { .dest($0) } ?? .back }
+    var target: Target {
+        if let dir { return .dest(dir) }
+        return toDown == true ? .down : .back
+    }
 }
 
 /// 仕分けの途中経過。UserDefaults に保存して続きから再開する。
@@ -93,8 +101,13 @@ struct SessionState: Codable, Equatable {
     var total: Int
     var history: [Move] = []
     var counts: [String: Int] = [:]
+    /// 下スワイプで写真を移すアルバム。仕分け元が固定アルバムのときだけ、始めるときに選ぶ
+    var downID: String?
+    var downTitle: String?
 
+    static let downKey = "down"
     func count(_ d: Dir) -> Int { counts[d.rawValue] ?? 0 }
+    var downCount: Int { counts[Self.downKey] ?? 0 }
     var isFinished: Bool { remaining.isEmpty }
 }
 
