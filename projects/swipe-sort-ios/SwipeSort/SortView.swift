@@ -13,7 +13,7 @@ struct SortView: View {
     @State private var dragging = false
 
     @State private var flying: [FlyingCard] = []
-    @State private var hot: Dir?
+    @State private var hot: Target?
     @State private var bumped: Dir?
     @State private var confettiStart: Date?
     @State private var stage: CGSize = .zero
@@ -25,6 +25,20 @@ struct SortView: View {
         var rotation: Double
         var scale: CGFloat
         var opacity: Double
+    }
+
+    private func title(_ t: Target) -> String {
+        switch t {
+        case .dest(let d): store.title(for: d)
+        case .back: Target.backTitle
+        }
+    }
+
+    private func color(_ t: Target) -> Color {
+        switch t {
+        case .dest(let d): store.color(for: d)
+        case .back: Target.backColor
+        }
     }
 
     private var cardSize: CGSize {
@@ -152,11 +166,11 @@ struct SortView: View {
     private var feedback: some View {
         let (dir, p) = classify(offset)
         if let dir {
-            let c = store.color(for: dir)
+            let c = color(dir)
             ZStack {
                 RadialGradient(colors: [c.opacity(0.6 * min(1, p)), .clear], center: dir.unitPoint,
                                startRadius: 0, endRadius: cardSize.width * 1.3)
-                Text(store.title(for: dir))
+                Text(title(dir))
                     .font(.system(size: 28, weight: .black))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -180,14 +194,15 @@ struct SortView: View {
 
     private func edges(_ s: SessionState) -> some View {
         ZStack {
-            edge(.up, s).frame(maxHeight: .infinity, alignment: .top).padding(.top, 2)
-            edge(.left, s)
+            edge(.dest(.up), s).frame(maxHeight: .infinity, alignment: .top).padding(.top, 2)
+            edge(.back, s).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 2)
+            edge(.dest(.left), s)
                 .fixedSize()
                 .rotationEffect(.degrees(-90))
                 .frame(width: 40)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 4)
-            edge(.right, s)
+            edge(.dest(.right), s)
                 .fixedSize()
                 .rotationEffect(.degrees(90))
                 .frame(width: 40)
@@ -198,16 +213,18 @@ struct SortView: View {
         .zIndex(50)
     }
 
-    private func edge(_ d: Dir, _ s: SessionState) -> some View {
-        let isHot = hot == d
-        let c = store.color(for: d)
+    private func edge(_ t: Target, _ s: SessionState) -> some View {
+        let isHot = hot == t
+        let c = color(t)
         return HStack(spacing: 6) {
-            Text(store.title(for: d)).lineLimit(1)
-            Text("\(s.count(d))")
-                .monospacedDigit()
-                .opacity(0.8)
-                .contentTransition(.numericText())
-                .scaleEffect(bumped == d ? 1.8 : 1)
+            Text(title(t)).lineLimit(1)
+            if case .dest(let d) = t {
+                Text("\(s.count(d))")
+                    .monospacedDigit()
+                    .opacity(0.8)
+                    .contentTransition(.numericText())
+                    .scaleEffect(bumped == d ? 1.8 : 1)
+            }
         }
         .font(.system(size: 14, weight: .heavy))
         .foregroundStyle(isHot ? .black : c)
@@ -231,8 +248,7 @@ struct SortView: View {
                     grabSign = v.startLocation.y > stage.height * 0.58 ? -1 : 1
                     withAnimation(.spring(response: 0.2, dampingFraction: 0.7)) { lift = 1.03 }
                 }
-                var t = v.translation
-                if t.height > 0 { t.height = rubber(t.height) } // 下は使わないので、ゴムのように抵抗させる
+                let t = v.translation
                 offset = t
                 let (dir, p) = classify(t)
                 let newHot = p >= 1 ? dir : nil
@@ -249,35 +265,29 @@ struct SortView: View {
         return Double(o.width / stage.width) * 18 * Double(grabSign)
     }
 
-    private func rubber(_ d: CGFloat, limit: CGFloat = 90) -> CGFloat {
-        limit * (1 - 1 / (abs(d) / limit + 1)) * (d < 0 ? -1 : 1)
-    }
-
     /// どの方向に、しきい値の何割まで引っ張ったか
-    private func classify(_ o: CGSize) -> (Dir?, CGFloat) {
+    private func classify(_ o: CGSize) -> (Target?, CGFloat) {
         let ax = abs(o.width), ay = abs(o.height)
         guard ax > 4 || ay > 4, stage.width > 0 else { return (nil, 0) }
         if ax > ay {
-            return (o.width > 0 ? .right : .left, min(1.4, ax / (stage.width * 0.26)))
+            return (.dest(o.width > 0 ? .right : .left), min(1.4, ax / (stage.width * 0.26)))
         }
-        if o.height < 0 { return (.up, min(1.4, ay / (stage.height * 0.18))) }
-        return (nil, 0)
+        return (o.height < 0 ? .dest(.up) : .back, min(1.4, ay / (stage.height * 0.18)))
     }
 
     private func release(velocity v: CGSize) {
         let (dir, p) = classify(offset)
-        var target: Dir? = p >= 1 ? dir : nil
+        var target: Target? = p >= 1 ? dir : nil
         if target == nil, hypot(v.width, v.height) > 550 {
             // はじいた速さでも決める
-            let vdir: Dir? = abs(v.width) > abs(v.height) ? (v.width > 0 ? .right : .left) : (v.height < 0 ? .up : nil)
-            if let vdir {
-                let along: CGFloat = switch vdir {
-                case .right: offset.width
-                case .left: -offset.width
-                case .up: -offset.height
-                }
-                if along > 20 { target = vdir }
+            let vdir: Target = abs(v.width) > abs(v.height) ? .dest(v.width > 0 ? .right : .left) : (v.height < 0 ? .dest(.up) : .back)
+            let along: CGFloat = switch vdir {
+            case .dest(.right): offset.width
+            case .dest(.left): -offset.width
+            case .dest(.up): -offset.height
+            case .back: offset.height
             }
+            if along > 20 { target = vdir }
         }
         if let target {
             fly(target, velocity: v)
@@ -290,25 +300,32 @@ struct SortView: View {
         }
     }
 
-    private func offscreen(_ dir: Dir, from o: CGSize, velocity v: CGSize) -> CGSize {
-        switch dir {
-        case .left, .right:
-            let sx: CGFloat = dir == .right ? 1 : -1
+    private func offscreen(_ t: Target, from o: CGSize, velocity v: CGSize) -> CGSize {
+        switch t {
+        case .dest(.left), .dest(.right):
+            let sx: CGFloat = t == .dest(.right) ? 1 : -1
             return CGSize(width: sx * (stage.width / 2 + cardSize.width + 40),
                           height: o.height + max(-220, min(220, v.height * 0.22)))
-        case .up:
+        case .dest(.up):
             return CGSize(width: o.width + max(-160, min(160, v.width * 0.22)),
                           height: -(stage.height / 2 + cardSize.height + 60))
+        case .back:
+            return CGSize(width: o.width + max(-160, min(160, v.width * 0.22)),
+                          height: stage.height / 2 + cardSize.height + 60)
         }
     }
 
-    private func fly(_ dir: Dir, velocity v: CGSize) {
+    private func fly(_ target: Target, velocity v: CGSize) {
         guard let s = store.session, let id = s.remaining.first else { return }
-        let end = offscreen(dir, from: offset, velocity: v)
+        let end = offscreen(target, from: offset, velocity: v)
         let dist = hypot(end.width - offset.width, end.height - offset.height)
         let speed = max(hypot(v.width, v.height), 1600)
         let duration = min(0.42, max(0.22, dist / speed))
-        let endRotation = dir == .up ? rotation(offset) : (dir == .right ? 28 : -28)
+        let endRotation: Double = switch target {
+        case .dest(.left): -28
+        case .dest(.right): 28
+        default: rotation(offset)
+        }
         let card = FlyingCard(assetID: id, offset: offset, rotation: rotation(offset), scale: lift, opacity: 1)
 
         var t = Transaction()
@@ -320,7 +337,10 @@ struct SortView: View {
             hot = nil
         }
         withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
-            store.commit(dir)
+            switch target {
+            case .dest(let d): store.commit(d)
+            case .back: store.sendBack()
+            }
         }
         DispatchQueue.main.async {
             withAnimation(.timingCurve(0.25, 0.6, 0.35, 1, duration: duration)) {
@@ -337,9 +357,11 @@ struct SortView: View {
         }
 
         Haptics.commit()
-        withAnimation(.spring(response: 0.2, dampingFraction: 0.5)) { bumped = dir }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { bumped = nil }
+        if case .dest(let d) = target {
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.5)) { bumped = d }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { bumped = nil }
+            }
         }
         if store.session?.isFinished == true {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
@@ -353,7 +375,7 @@ struct SortView: View {
     private func undo() {
         var t = Transaction()
         t.disablesAnimations = true
-        var back: Dir?
+        var back: Target?
         withTransaction(t) {
             back = store.undo()
             if let back { offset = offscreen(back, from: .zero, velocity: .zero) }

@@ -85,7 +85,7 @@ struct PermissionView: View {
     }
 }
 
-/// 3 方向の色見本
+/// 4 方向の色見本（左・上・右は仕分け先、下は仕分け元に戻す）
 struct Legend: View {
     @EnvironmentObject private var store: Store
 
@@ -103,17 +103,26 @@ struct Legend: View {
                     .overlay(Text("✋").font(.title2))
                 cell(.right)
             }
+            GridRow {
+                Color.clear.frame(width: 72, height: 64)
+                cell(arrow: "↓", title: Target.backTitle, color: Target.backColor)
+                Color.clear.frame(width: 72, height: 64)
+            }
         }
     }
 
     private func cell(_ d: Dir) -> some View {
+        cell(arrow: d.arrow, title: store.title(for: d), color: store.color(for: d))
+    }
+
+    private func cell(arrow: String, title: String, color: Color) -> some View {
         RoundedRectangle(cornerRadius: 14)
-            .fill(store.color(for: d))
+            .fill(color)
             .frame(width: 72, height: 64)
             .overlay(
                 VStack(spacing: 2) {
-                    Text(d.arrow)
-                    Text(store.title(for: d)).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(arrow)
+                    Text(title).lineLimit(2).minimumScaleFactor(0.7)
                 }
                 .font(.system(size: 11, weight: .heavy))
                 .foregroundStyle(.black)

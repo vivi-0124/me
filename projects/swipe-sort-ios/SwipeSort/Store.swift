@@ -287,18 +287,31 @@ final class Store: NSObject, ObservableObject {
         enqueue(asset: assetID, add: move.addedToDest ? destID : nil, remove: move.removedFromSource ? s.sourceID : nil)
     }
 
+    /// 下スワイプ。写真は仕分け元のアルバムに残したまま（写真アプリは触らない）、今回の山の最後に回す。
+    func sendBack() {
+        guard var s = session, !s.remaining.isEmpty else { return }
+        let assetID = s.remaining.removeFirst()
+        s.remaining.append(assetID)
+        s.history.append(Move(assetID: assetID, dir: nil, destID: s.sourceID, addedToDest: false, removedFromSource: false))
+        if s.history.count > 300 { s.history.removeFirst(s.history.count - 300) }
+        session = s
+    }
+
     var canUndo: Bool { !(session?.history.isEmpty ?? true) }
 
-    /// 直前の 1 枚を戻す。戻した写真が飛んでいった方向を返す。
+    /// 直前の 1 枚を戻す。戻した写真が飛んでいった先を返す。
     @discardableResult
-    func undo() -> Dir? {
+    func undo() -> Target? {
         guard var s = session, let m = s.history.popLast() else { return nil }
+        if m.dir == nil, let i = s.remaining.lastIndex(of: m.assetID) {
+            s.remaining.remove(at: i) // 山の最後に回した写真を先頭へ戻す
+        }
         s.remaining.insert(m.assetID, at: 0)
-        s.counts[m.dir.rawValue] = max(0, s.count(m.dir) - 1)
+        if let d = m.dir { s.counts[d.rawValue] = max(0, s.count(d) - 1) }
         session = s
         if m.addedToDest { destMembers[m.destID]?.remove(m.assetID) }
         enqueue(asset: m.assetID, add: m.removedFromSource ? s.sourceID : nil, remove: m.addedToDest ? m.destID : nil)
-        return m.dir
+        return m.target
     }
 
     private func enqueue(asset: String, add: String?, remove: String?) {

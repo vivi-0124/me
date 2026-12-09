@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// スワイプの方向。下は使わない。
+/// 仕分け先の方向（左・上・右）。下は仕分け先ではなく、仕分け元に戻す（`Target.back`）。
 enum Dir: String, CaseIterable, Codable, Identifiable {
     case left, up, right
 
@@ -49,6 +49,22 @@ enum Dir: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+/// カードを送る先。`.dest` は左・上・右のアルバム、`.back` は下スワイプで仕分け元に戻して山の最後に回す。
+enum Target: Equatable {
+    case dest(Dir)
+    case back
+
+    static let backTitle = "仕分け元に戻す"
+    static let backColor = Color(hex: "#8e8e93")
+
+    var unitPoint: UnitPoint {
+        switch self {
+        case .dest(let d): d.unitPoint
+        case .back: .bottom
+        }
+    }
+}
+
 /// 方向ごとの割り当て。アルバムは写真アプリの localIdentifier で持つ。
 struct Slot: Codable, Equatable {
     var albumID: String?
@@ -60,10 +76,13 @@ struct Slot: Codable, Equatable {
 /// 1 回のスワイプで写真アプリに何をしたか。戻すときに逆の操作をする。
 struct Move: Codable, Equatable {
     var assetID: String
-    var dir: Dir
+    /// nil は下スワイプ（仕分け元に戻して山の最後に回した）
+    var dir: Dir?
     var destID: String
     var addedToDest: Bool
     var removedFromSource: Bool
+
+    var target: Target { dir.map { .dest($0) } ?? .back }
 }
 
 /// 仕分けの途中経過。UserDefaults に保存して続きから再開する。
