@@ -10,6 +10,11 @@ struct HomeView: View {
     @State private var choosingDown: AlbumInfo?
     /// 行き先を選んだら、シートが閉じたあとに仕分け画面を開く
     @State private var openSortAfterSheet = false
+    /// 長押しメニューから: 新しいアルバムとして保存する方向
+    @State private var savingDir: Dir?
+    @State private var newTitle = ""
+    /// 長押しメニューから: 既存のアルバムをセットする方向
+    @State private var assigningDir: Dir?
 
     var body: some View {
         NavigationStack {
@@ -27,12 +32,22 @@ struct HomeView: View {
                             Button { begin(a) } label: {
                                 AlbumRow(title: a.title, count: a.count, color: store.color(for: d), badge: d.arrow)
                             }
+                            .contextMenu {
+                                Button {
+                                    newTitle = ""
+                                    savingDir = d
+                                } label: { Label("新しいアルバムとして保存", systemImage: "square.and.arrow.down") }
+                                .disabled(a.count == 0)
+                                Button { assigningDir = d } label: {
+                                    Label("既存のアルバムをセット", systemImage: "rectangle.stack")
+                                }
+                            }
                         }
                     }
                 } header: {
                     Text("仕分け先のアルバム")
                 } footer: {
-                    Text("仕分けたあとのアルバムを、また仕分け元にして繰り返せます。")
+                    Text("仕分けたあとのアルバムを、また仕分け元にして繰り返せます。長押しすると、新しいアルバムとして保存したり、既存のアルバムをセットしたりできます。")
                 }
 
                 Section {
@@ -96,6 +111,22 @@ struct HomeView: View {
                 }
             }
             .fullScreenCover(isPresented: $showSort) { SortView() }
+            .sheet(item: $assigningDir) { d in SlotAlbumPicker(dir: d) }
+            .alert(
+                "新しいアルバムとして保存",
+                isPresented: Binding(get: { savingDir != nil }, set: { if !$0 { savingDir = nil } }),
+                presenting: savingDir
+            ) { d in
+                TextField("アルバムの名前", text: $newTitle)
+                Button("保存") {
+                    let title = newTitle
+                    Task { await store.saveAsNewAlbum(d, title: title) }
+                }
+                .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("キャンセル", role: .cancel) {}
+            } message: { d in
+                Text("いまの写真はこの名前のアルバムとして残ります。「\(store.title(for: d))」は空のアルバムで作り直します。")
+            }
             .confirmationDialog(
                 "仕分けの途中です",
                 isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
@@ -172,5 +203,40 @@ struct AlbumRow: View {
                 .foregroundStyle(Color.sub.opacity(0.6))
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// 方向（左・上・右）に既存のアルバムをセットする画面
+private struct SlotAlbumPicker: View {
+    let dir: Dir
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(store.albumsToAssign) { a in
+                        Button {
+                            store.assign(dir, albumID: a.id)
+                            dismiss()
+                        } label: {
+                            AlbumRow(title: a.title, count: a.count, color: store.color(for: dir), badge: dir.arrow)
+                        }
+                    }
+                } footer: {
+                    Text("いまの「\(store.title(for: dir))」は消えずに、ほかのアルバムに移ります。")
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Color.bg)
+            .navigationTitle("\(dir.label)にセットするアルバム")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("キャンセル") { dismiss() }
+                }
+            }
+        }
     }
 }

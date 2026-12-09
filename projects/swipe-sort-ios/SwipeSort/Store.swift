@@ -243,6 +243,31 @@ final class Store: NSObject, ObservableObject {
         }
     }
 
+    /// 固定アルバムの写真を、入力した名前の普通のアルバムとして残す。その方向には同じ名前の空のアルバムを作り直す。
+    func saveAsNewAlbum(_ dir: Dir, title raw: String) async {
+        let title = raw.trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty, let id = slots[dir]?.albumID, let c = collection(id) else { return }
+        let keep = self.title(for: dir)
+        do {
+            let fresh = try await createAlbum(title: keep)
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetCollectionChangeRequest(for: c)?.title = title
+            }
+            slots[dir]?.albumID = fresh
+            slots[dir]?.title = keep
+            reloadAlbums()
+            loadDestMembers()
+            message = "「\(title)」として保存しました"
+        } catch {
+            message = "アルバムを保存できませんでした"
+        }
+    }
+
+    /// 方向に割り当てられる既存のアルバム（固定の 3 つと、隠したアルバムは出さない）
+    var albumsToAssign: [AlbumInfo] {
+        assignableAlbums.filter { !isFixed($0.id) && !hiddenIDs.contains($0.id) }
+    }
+
     func setColor(_ dir: Dir, hex: String) {
         slots[dir]?.colorHex = hex
     }
