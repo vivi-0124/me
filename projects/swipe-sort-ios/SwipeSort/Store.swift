@@ -25,6 +25,8 @@ final class Store: NSObject, ObservableObject {
     @Published private(set) var session: SessionState? { didSet { save(session, Keys.session) } }
     @Published var order: SortOrder { didSet { UserDefaults.standard.set(order.rawValue, forKey: Keys.order) } }
     @Published var message: String?
+    /// ファイルから取り込み中の進み具合（済んだ枚数, 全部の枚数）
+    @Published private(set) var importing: (done: Int, total: Int)?
     /// ホームの「ほかのアルバム」に出さないアルバム
     @Published private(set) var hiddenIDs: Set<String> { didSet { UserDefaults.standard.set(Array(hiddenIDs), forKey: Keys.hidden) } }
 
@@ -268,6 +270,74 @@ final class Store: NSObject, ObservableObject {
     /// 方向に割り当てられる既存のアルバム（固定の 3 つと、隠したアルバムは出さない）
     var albumsToAssign: [AlbumInfo] {
         assignableAlbums.filter { !isFixed($0.id) && !hiddenIDs.contains($0.id) }
+    }
+
+    // MARK: - ファイルから取り込む
+
+    /// ファイルアプリ（Google ドライブなども）の画像を写真アプリに保存し、アルバムに入れる。
+    /// 元のファイル名を写真のデータに残すので、めくる順「名前」で元のファイル名の順になる。
+    /// 同じ名前の普通のアルバムがあれば、そこに足す。
+    func importFiles(_ urls: [URL], albumTitle raw: String) async {
+        let title = raw.trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty, !urls.isEmpty, importing == nil else { return }
+        // ファイル名の順に保存する（撮影日順でも元の順に近くなるように）
+        let sorted = urls.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        importing = (0, sorted.count)
+        defer { importing = nil }
+        let albumID: String
+        do {
+            if let existing = findRegularAlbum(titled: title) {
+                albumID = existing.localIdentifier
+            } else {
+                albumID = try await createAlbum(title: title)
+            }
+        } catch {
+            message = "アルバムを作れませんでした"
+            return
+        }
+        var saved = 0, failed = 0
+        for url in sorted {
+            do {
+                let data = try await Store.readFile(url)
+                try await Store.saveToAlbum(data: data, filename: url.lastPathComponent, albumID: albumID)
+                saved += 1
+            } catch {
+                failed += 1
+            }
+            importing = (saved + failed, sorted.count)
+        }
+        reloadAlbums()
+        message = failed == 0 ? "「\(title)」に \(saved) 枚取り込みました" : "「\(title)」に \(saved) 枚取り込みました（\(failed) 枚は失敗）"
+    }
+
+    /// iCloud や Google ドライブのファイルはまだ手元にないことがあるので、ファイルコーディネータで読む（必要ならダウンロードされる）
+    nonisolated private static func readFile(_ url: URL) async throws -> Data {
+        try await Task.detached {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            var coordError: NSError?
+            var result: Result<Data, Error> = .failure(CocoaError(.fileReadUnknown))
+            NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordError) { u in
+                result = Result { try Data(contentsOf: u) }
+            }
+            if let coordError { throw coordError }
+            return try result.get()
+        }.value
+    }
+
+    nonisolated private static func saveToAlbum(data: Data, filename: String, albumID: String) async throws {
+        guard let album = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [albumID], options: nil).firstObject else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        try await PHPhotoLibrary.shared().performChanges {
+            let req = PHAssetCreationRequest.forAsset()
+            let opts = PHAssetResourceCreationOptions()
+            opts.originalFilename = filename
+            req.addResource(with: .photo, data: data, options: opts)
+            if let placeholder = req.placeholderForCreatedAsset {
+                PHAssetCollectionChangeRequest(for: album)?.addAssets([placeholder] as NSArray)
+            }
+        }
     }
 
     func setColor(_ dir: Dir, hex: String) {

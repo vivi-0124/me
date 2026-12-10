@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// 仕分け元のアルバムを選ぶ画面
 struct HomeView: View {
@@ -15,6 +16,10 @@ struct HomeView: View {
     @State private var newTitle = ""
     /// 長押しメニューから: 既存のアルバムをセットする方向
     @State private var assigningDir: Dir?
+    /// ファイルから取り込む
+    @State private var showImporter = false
+    @State private var importURLs: [URL] = []
+    @State private var importTitle = ""
 
     var body: some View {
         NavigationStack {
@@ -89,6 +94,21 @@ struct HomeView: View {
                 }
 
                 Section {
+                    Button {
+                        showImporter = true
+                    } label: {
+                        if let p = store.importing {
+                            Label("取り込み中… \(p.done) / \(p.total) 枚", systemImage: "arrow.down.circle")
+                        } else {
+                            Label("ファイルから取り込む", systemImage: "folder")
+                        }
+                    }
+                    .disabled(store.importing != nil)
+                } footer: {
+                    Text("ファイルアプリや Google ドライブの画像を、元のファイル名のまま写真アプリのアルバムに入れます。めくる順を「名前」にすると、ファイル名の順にめくれます。")
+                }
+
+                Section {
                     Picker("めくる順", selection: $store.order) {
                         ForEach(SortOrder.allCases) { o in Text(o.label).tag(o) }
                     }
@@ -114,6 +134,26 @@ struct HomeView: View {
             }
             .fullScreenCover(isPresented: $showSort) { SortView() }
             .sheet(item: $assigningDir) { d in SlotAlbumPicker(dir: d) }
+            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
+                guard case .success(let urls) = result, !urls.isEmpty else { return }
+                importURLs = urls
+                // 初期値は、ファイルが入っていたフォルダの名前
+                importTitle = urls[0].deletingLastPathComponent().lastPathComponent
+            }
+            .alert(
+                "取り込むアルバム",
+                isPresented: Binding(get: { !importURLs.isEmpty }, set: { if !$0 { importURLs = [] } })
+            ) {
+                TextField("アルバムの名前", text: $importTitle)
+                Button("取り込む") {
+                    let urls = importURLs, title = importTitle
+                    Task { await store.importFiles(urls, albumTitle: title) }
+                }
+                .disabled(importTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("キャンセル", role: .cancel) {}
+            } message: {
+                Text("\(importURLs.count) 枚を写真アプリに保存します。同じ名前のアルバムがあれば、そこに足します。")
+            }
             .alert(
                 "新しいアルバムとして保存",
                 isPresented: Binding(get: { savingDir != nil }, set: { if !$0 { savingDir = nil } }),
