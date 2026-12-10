@@ -187,7 +187,9 @@ final class Speaker: ObservableObject {
     }
 
     private func utterance(_ text: String, _ lang: String, delay: Double) -> AVSpeechUtterance {
-        let u = AVSpeechUtterance(string: text)
+        // 「～を許可する」「as if ～」の ～ を「から」などと読まないように、読み上げるときだけ外す
+        let spoken = text.replacingOccurrences(of: "[～〜~]", with: " ", options: .regularExpression)
+        let u = AVSpeechUtterance(string: spoken)
         u.voice = Speaker.bestVoice(lang)
         // AVSpeechUtterance の速さは 0〜1 の範囲で、ふつうは 0.5
         u.rate = Float(AVSpeechUtteranceMinimumSpeechRate + (AVSpeechUtteranceMaximumSpeechRate - AVSpeechUtteranceMinimumSpeechRate) * Float(rate))
