@@ -144,6 +144,8 @@ final class Speaker: ObservableObject {
         static let rate = "speech.rate"
         static let gap = "speech.gap"
         static let repeats = "speech.repeats"
+        static let enVoice = "speech.voice.en"
+        static let jaVoice = "speech.voice.ja"
     }
 
     @Published var enabled: Bool { didSet { UserDefaults.standard.set(enabled, forKey: Keys.enabled); if !enabled { stop() } } }
@@ -153,6 +155,9 @@ final class Speaker: ObservableObject {
     @Published var gap: Double { didSet { UserDefaults.standard.set(gap, forKey: Keys.gap) } }
     /// 英語を何回読むか
     @Published var repeats: Int { didSet { UserDefaults.standard.set(repeats, forKey: Keys.repeats) } }
+    /// 選んだ声の identifier。空なら自動（入っている中でいちばん質の高い声）
+    @Published var enVoiceID: String { didSet { UserDefaults.standard.set(enVoiceID, forKey: Keys.enVoice) } }
+    @Published var jaVoiceID: String { didSet { UserDefaults.standard.set(jaVoiceID, forKey: Keys.jaVoice) } }
 
     private let synth = AVSpeechSynthesizer()
     private var last: WordCard?
@@ -163,6 +168,8 @@ final class Speaker: ObservableObject {
         rate = d.object(forKey: Keys.rate) as? Double ?? 0.45
         gap = d.object(forKey: Keys.gap) as? Double ?? 2
         repeats = d.object(forKey: Keys.repeats) as? Int ?? 1
+        enVoiceID = d.string(forKey: Keys.enVoice) ?? ""
+        jaVoiceID = d.string(forKey: Keys.jaVoice) ?? ""
     }
 
     func play(_ card: WordCard?) {
@@ -173,11 +180,54 @@ final class Speaker: ObservableObject {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
         for i in 0..<max(1, repeats) {
-            synth.speak(utterance(card.word, "en-US", delay: i == 0 ? 0.15 : 0.6))
+            synth.speak(utterance(card.word, voice: voice(.en), delay: i == 0 ? 0.15 : 0.6))
         }
         if !card.meaning.isEmpty {
-            synth.speak(utterance(card.meaning, "ja-JP", delay: gap))
+            synth.speak(utterance(card.meaning, voice: voice(.ja), delay: gap))
         }
+    }
+
+    /// 設定で声を選んだときの試し聞き（読み上げがオフでも鳴らす）
+    func preview(_ lang: VoiceLang) {
+        stop()
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+        synth.speak(utterance(lang == .en ? "whether. The weather is nice today." : "〜かどうか", voice: voice(lang), delay: 0.1))
+    }
+
+    // MARK: - 声
+
+    enum VoiceLang { case en, ja }
+
+    /// 選べる声。ふざけた声（Bubbles など）は外し、質の高い順に並べる
+    static func voices(_ lang: VoiceLang) -> [AVSpeechSynthesisVoice] {
+        let prefix = lang == .en ? "en" : "ja"
+        return AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.hasPrefix(prefix) && !$0.voiceTraits.contains(.isNoveltyVoice) }
+            .sorted {
+                $0.quality.rawValue != $1.quality.rawValue ? $0.quality.rawValue > $1.quality.rawValue
+                    : $0.language != $1.language ? ($0.language == "en-US" || ($1.language != "en-US" && $0.language < $1.language))
+                    : $0.name < $1.name
+            }
+    }
+
+    /// 例: 「Ava（プレミアム・アメリカ）」
+    static func label(_ v: AVSpeechSynthesisVoice) -> String {
+        let q: String = switch v.quality {
+        case .premium: "プレミアム"
+        case .enhanced: "拡張"
+        default: "標準"
+        }
+        let regions = ["en-US": "アメリカ", "en-GB": "イギリス", "en-AU": "オーストラリア", "en-IN": "インド",
+                       "en-IE": "アイルランド", "en-ZA": "南アフリカ", "en-NZ": "ニュージーランド", "en-CA": "カナダ", "en-SG": "シンガポール"]
+        let r = regions[v.language].map { "・\($0)" } ?? ""
+        return "\(v.name)（\(q)\(r)）"
+    }
+
+    private func voice(_ lang: VoiceLang) -> AVSpeechSynthesisVoice? {
+        let id = lang == .en ? enVoiceID : jaVoiceID
+        if !id.isEmpty, let v = AVSpeechSynthesisVoice(identifier: id) { return v }
+        return Speaker.bestVoice(lang == .en ? "en-US" : "ja-JP")
     }
 
     func replay() { play(last) }
@@ -186,11 +236,11 @@ final class Speaker: ObservableObject {
         if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
     }
 
-    private func utterance(_ text: String, _ lang: String, delay: Double) -> AVSpeechUtterance {
+    private func utterance(_ text: String, voice: AVSpeechSynthesisVoice?, delay: Double) -> AVSpeechUtterance {
         // 「～を許可する」「as if ～」の ～ を「から」などと読まないように、読み上げるときだけ外す
         let spoken = text.replacingOccurrences(of: "[～〜~]", with: " ", options: .regularExpression)
         let u = AVSpeechUtterance(string: spoken)
-        u.voice = Speaker.bestVoice(lang)
+        u.voice = voice
         // AVSpeechUtterance の速さは 0〜1 の範囲で、ふつうは 0.5
         u.rate = Float(AVSpeechUtteranceMinimumSpeechRate + (AVSpeechUtteranceMaximumSpeechRate - AVSpeechUtteranceMinimumSpeechRate) * Float(rate))
         u.preUtteranceDelay = delay

@@ -141,18 +141,39 @@ private struct SpeechSection: View {
                     Text("\(speaker.repeats) 回").foregroundStyle(Color.sub).monospacedDigit()
                 }
             }
+            VoicePicker(title: "英語の声", lang: .en, selection: $speaker.enVoiceID)
+            VoicePicker(title: "日本語の声", lang: .ja, selection: $speaker.jaVoiceID)
             Button("試しに聞く") {
                 speaker.play(WordCard(number: "S51", word: "whether", meaning: "〜かどうか"))
             }
         } header: {
             Text("読み上げ（CSV から作ったカード）")
         } footer: {
-            Text("カードをめくると、英語 → 間 → 日本語の意味 の順に読みます。カードをタップすると、もう一度読みます。声は 設定アプリ → アクセシビリティ → 読み上げコンテンツ → 声 で「拡張」や「プレミアム」を入れると、より自然になります。")
+            Text("カードをめくると、英語 → 間 → 日本語の意味 の順に読みます。カードをタップすると、もう一度読みます。声を選ぶと試しに読みます。声を増やすには、設定アプリ → アクセシビリティ → リーダーと読み上げ で「拡張」や「プレミアム」の声をダウンロードしてください。")
         }
     }
 
     /// 0.45 を「ふつう」として、何倍くらいかを出す
     private var speedLabel: String {
         String(format: "%.1f 倍", speaker.rate / 0.45)
+    }
+}
+
+/// 端末に入っている声から選ぶ。選ぶと試しに読む
+private struct VoicePicker: View {
+    let title: String
+    let lang: Speaker.VoiceLang
+    @Binding var selection: String
+    @EnvironmentObject private var speaker: Speaker
+
+    var body: some View {
+        Picker(title, selection: $selection) {
+            Text("自動（いちばん良い声）").tag("")
+            ForEach(Speaker.voices(lang), id: \.identifier) { v in
+                Text(Speaker.label(v)).tag(v.identifier)
+            }
+        }
+        .pickerStyle(.navigationLink)
+        .onChange(of: selection) { _, _ in speaker.preview(lang) }
     }
 }
