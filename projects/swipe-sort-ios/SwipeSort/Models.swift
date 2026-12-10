@@ -68,6 +68,21 @@ enum Target: Equatable {
     }
 }
 
+/// めくる順
+enum SortOrder: String, CaseIterable, Identifiable {
+    case date, name, shuffle
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .date: "撮影日"
+        case .name: "名前"
+        case .shuffle: "シャッフル"
+        }
+    }
+}
+
 /// 方向ごとの割り当て。アルバムは写真アプリの localIdentifier で持つ。
 struct Slot: Codable, Equatable {
     var albumID: String?

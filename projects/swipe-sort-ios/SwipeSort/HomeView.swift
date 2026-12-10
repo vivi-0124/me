@@ -89,7 +89,9 @@ struct HomeView: View {
                 }
 
                 Section {
-                    Toggle("めくる順をシャッフル", isOn: $store.shuffle)
+                    Picker("めくる順", selection: $store.order) {
+                        ForEach(SortOrder.allCases) { o in Text(o.label).tag(o) }
+                    }
                 }
             }
             .scrollContentBackground(.hidden)

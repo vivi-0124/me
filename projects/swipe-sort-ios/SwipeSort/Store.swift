@@ -14,6 +14,7 @@ final class Store: NSObject, ObservableObject {
         static let slots = "slots.v1"
         static let session = "session.v1"
         static let shuffle = "shuffle.v1"
+        static let order = "order.v1"
         static let hidden = "hiddenAlbums.v1"
     }
 
@@ -22,7 +23,7 @@ final class Store: NSObject, ObservableObject {
     @Published private(set) var albums: [AlbumInfo] = []
     @Published var slots: [Dir: Slot] { didSet { save(slots, Keys.slots) } }
     @Published private(set) var session: SessionState? { didSet { save(session, Keys.session) } }
-    @Published var shuffle: Bool { didSet { UserDefaults.standard.set(shuffle, forKey: Keys.shuffle) } }
+    @Published var order: SortOrder { didSet { UserDefaults.standard.set(order.rawValue, forKey: Keys.order) } }
     @Published var message: String?
     /// ホームの「ほかのアルバム」に出さないアルバム
     @Published private(set) var hiddenIDs: Set<String> { didSet { UserDefaults.standard.set(Array(hiddenIDs), forKey: Keys.hidden) } }
@@ -47,7 +48,8 @@ final class Store: NSObject, ObservableObject {
         }
         slots = s
         session = (d.data(forKey: Keys.session)).flatMap { try? JSONDecoder().decode(SessionState.self, from: $0) }
-        shuffle = d.bool(forKey: Keys.shuffle)
+        // 前のバージョンのシャッフルのオンオフを引き継ぐ
+        order = d.string(forKey: Keys.order).flatMap(SortOrder.init) ?? (d.bool(forKey: Keys.shuffle) ? .shuffle : .date)
         hiddenIDs = Set(d.stringArray(forKey: Keys.hidden) ?? [])
         super.init()
         imageCache.countLimit = 40
@@ -309,7 +311,11 @@ final class Store: NSObject, ObservableObject {
         let o = Store.imageOnly
         o.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
         var ids = assetIDs(in: c, options: o)
-        if shuffle { ids.shuffle() }
+        switch order {
+        case .date: break
+        case .name: ids = Store.sortedByName(ids)
+        case .shuffle: ids.shuffle()
+        }
         var s = SessionState(sourceID: albumID, sourceTitle: c.localizedTitle ?? "名称未設定", remaining: ids, total: ids.count)
         if let downID, let d = collection(downID) {
             s.downID = downID
@@ -320,6 +326,20 @@ final class Store: NSObject, ObservableObject {
     }
 
     func endSession() { session = nil }
+
+    /// 写真アプリに取り込んだときの元のファイル名（例: IMG_0123.HEIC）の昇順。数字は数として比べる（IMG_2 < IMG_10）
+    private static func sortedByName(_ ids: [String]) -> [String] {
+        var names: [String: String] = [:]
+        PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil).enumerateObjects { a, _, _ in
+            names[a.localIdentifier] = PHAssetResource.assetResources(for: a).first?.originalFilename ?? ""
+        }
+        // 名前が同じなら、もとの撮影日順を保つ
+        let index = Dictionary(uniqueKeysWithValues: ids.enumerated().map { ($1, $0) })
+        return ids.sorted { x, y in
+            let r = (names[x] ?? "").localizedStandardCompare(names[y] ?? "")
+            return r == .orderedSame ? index[x]! < index[y]! : r == .orderedAscending
+        }
+    }
 
     /// 写真アプリで消された写真を、途中経過から除く
     private func pruneSession() {
