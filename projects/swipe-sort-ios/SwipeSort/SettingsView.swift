@@ -10,6 +10,7 @@ struct SettingsView: View {
                 ForEach(Dir.allCases) { d in
                     SlotSection(dir: d)
                 }
+                SpeechSection()
                 Section {
                     Button("写真へのアクセス設定を開く") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -108,5 +109,50 @@ private struct SlotSection: View {
     private func rename() {
         let n = name
         Task { await store.rename(dir, to: n) }
+    }
+}
+
+/// CSV から作ったカードの読み上げ設定
+private struct SpeechSection: View {
+    @EnvironmentObject private var speaker: Speaker
+
+    var body: some View {
+        Section {
+            Toggle("読み上げる", isOn: $speaker.enabled)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("速さ")
+                    Spacer()
+                    Text(speedLabel).foregroundStyle(Color.sub).monospacedDigit()
+                }
+                Slider(value: $speaker.rate, in: 0.2...0.7, step: 0.05)
+            }
+            Stepper(value: $speaker.gap, in: 0...10, step: 0.5) {
+                HStack {
+                    Text("英語から日本語までの間")
+                    Spacer()
+                    Text(String(format: "%.1f 秒", speaker.gap)).foregroundStyle(Color.sub).monospacedDigit()
+                }
+            }
+            Stepper(value: $speaker.repeats, in: 1...3) {
+                HStack {
+                    Text("英語を読む回数")
+                    Spacer()
+                    Text("\(speaker.repeats) 回").foregroundStyle(Color.sub).monospacedDigit()
+                }
+            }
+            Button("試しに聞く") {
+                speaker.play(WordCard(number: "S51", word: "whether", meaning: "〜かどうか"))
+            }
+        } header: {
+            Text("読み上げ（CSV から作ったカード）")
+        } footer: {
+            Text("カードをめくると、英語 → 間 → 日本語の意味 の順に読みます。カードをタップすると、もう一度読みます。声は 設定アプリ → アクセシビリティ → 読み上げコンテンツ → 声 で「拡張」や「プレミアム」を入れると、より自然になります。")
+        }
+    }
+
+    /// 0.45 を「ふつう」として、何倍くらいかを出す
+    private var speedLabel: String {
+        String(format: "%.1f 倍", speaker.rate / 0.45)
     }
 }

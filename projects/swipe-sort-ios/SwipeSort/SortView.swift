@@ -3,6 +3,7 @@ import SwiftUI
 /// カードをスワイプして仕分ける画面
 struct SortView: View {
     @EnvironmentObject private var store: Store
+    @EnvironmentObject private var speaker: Speaker
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
 
@@ -92,6 +93,10 @@ struct SortView: View {
             }
         }
         .onChange(of: hot) { _, new in if new != nil { Haptics.tick() } }
+        // いちばん上のカードが変わったら読み上げる（CSV から作ったカードだけ）
+        .onChange(of: store.session?.remaining.first) { _, id in speak(id) }
+        .onAppear { speak(store.session?.remaining.first) }
+        .onDisappear { speaker.stop() }
         .onAppear { Haptics.prepare() }
         .onChange(of: store.session?.remaining.prefix(6).map { $0 } ?? []) { _, ids in prefetch(ids) }
         .onChange(of: stage) { _, _ in prefetch(store.session?.remaining.prefix(6).map { $0 } ?? []) }
@@ -138,6 +143,15 @@ struct SortView: View {
         .padding(.vertical, 6)
     }
 
+    private var currentWord: WordCard? {
+        store.session?.remaining.first.flatMap { store.wordCards.card(for: $0) }
+    }
+
+    private func speak(_ assetID: String?) {
+        let card = assetID.flatMap { store.wordCards.card(for: $0) }
+        if card == nil { speaker.stop() } else { speaker.play(card) }
+    }
+
     private var footer: some View {
         HStack {
             Button(action: undo) {
@@ -150,6 +164,18 @@ struct SortView: View {
             .disabled(!store.canUndo)
             .opacity(store.canUndo ? 1 : 0.3)
             Spacer()
+            if currentWord != nil {
+                Button {
+                    speaker.enabled.toggle()
+                    if speaker.enabled { speak(store.session?.remaining.first) }
+                } label: {
+                    Image(systemName: speaker.enabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .font(.system(size: 18, weight: .bold))
+                        .frame(width: 52, height: 52)
+                        .background(Circle().fill(Color.panel))
+                }
+                .buttonStyle(PressStyle())
+            }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
@@ -275,6 +301,8 @@ struct SortView: View {
             }
             .onEnded { v in
                 dragging = false
+                // 動かさずに離したら（タップ）、もう一度読み上げる
+                if hypot(v.translation.width, v.translation.height) < 6 { speaker.replay() }
                 release(velocity: v.velocity)
             }
     }

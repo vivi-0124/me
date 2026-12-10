@@ -4,11 +4,13 @@ import SwiftUI
 @main
 struct SwipeSortApp: App {
     @StateObject private var store = Store()
+    @StateObject private var speaker = Speaker()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(store)
+                .environmentObject(speaker)
                 .preferredColorScheme(.dark)
                 .tint(.white)
         }

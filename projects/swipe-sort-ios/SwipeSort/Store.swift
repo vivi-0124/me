@@ -32,6 +32,8 @@ final class Store: NSObject, ObservableObject {
 
     let imageManager = PHCachingImageManager()
     let imageCache = NSCache<NSString, UIImage>()
+    /// 写真と単語カード（英単語・意味）の紐付け。読み上げに使う
+    let wordCards = WordCardStore()
 
     /// 仕分け先アルバムにすでに入っている写真。戻すときに、元から入っていた写真まで外さないために使う。
     private var destMembers: [String: Set<String>] = [:]
@@ -325,10 +327,13 @@ final class Store: NSObject, ObservableObject {
         }.value
     }
 
-    nonisolated private static func saveToAlbum(data: Data, filename: String, albumID: String) async throws {
+    /// 保存した写真の localIdentifier を返す
+    @discardableResult
+    nonisolated private static func saveToAlbum(data: Data, filename: String, albumID: String) async throws -> String? {
         guard let album = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [albumID], options: nil).firstObject else {
             throw CocoaError(.fileNoSuchFile)
         }
+        let box = Box<String?>(nil)
         try await PHPhotoLibrary.shared().performChanges {
             let req = PHAssetCreationRequest.forAsset()
             let opts = PHAssetResourceCreationOptions()
@@ -336,8 +341,61 @@ final class Store: NSObject, ObservableObject {
             req.addResource(with: .photo, data: data, options: opts)
             if let placeholder = req.placeholderForCreatedAsset {
                 PHAssetCollectionChangeRequest(for: album)?.addAssets([placeholder] as NSArray)
+                box.value = placeholder.localIdentifier
             }
         }
+        return box.value
+    }
+
+    // MARK: - CSV から単語カードを作る
+
+    func readCSV(_ url: URL) async -> [WordCard] {
+        guard let data = try? await Store.readFile(url) else {
+            message = "CSV を読めませんでした"
+            return []
+        }
+        let cards = WordCSV.parse(data)
+        if cards.isEmpty { message = "CSV に単語がありませんでした（番号,英単語,意味 の形）" }
+        return cards
+    }
+
+    /// 1 行ごとにカード画像を作って写真アプリのアルバムに保存し、英単語と意味を紐付ける（読み上げ用）
+    func importWordCards(_ cards: [WordCard], albumTitle raw: String) async {
+        let title = raw.trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty, !cards.isEmpty, importing == nil else { return }
+        importing = (0, cards.count)
+        defer { importing = nil }
+        let albumID: String
+        do {
+            if let existing = findRegularAlbum(titled: title) {
+                albumID = existing.localIdentifier
+            } else {
+                albumID = try await createAlbum(title: title)
+            }
+        } catch {
+            message = "アルバムを作れませんでした"
+            return
+        }
+        var linked: [String: WordCard] = [:]
+        var failed = 0
+        for (i, card) in cards.enumerated() {
+            do {
+                let jpeg = await Task.detached { CardRenderer.jpeg(for: card) }.value
+                guard let jpeg else { throw CocoaError(.fileWriteUnknown) }
+                if let id = try await Store.saveToAlbum(data: jpeg, filename: CardRenderer.filename(for: card), albumID: albumID) {
+                    linked[id] = card
+                }
+            } catch {
+                failed += 1
+            }
+            importing = (i + 1, cards.count)
+            if linked.count >= 20 { wordCards.add(linked); linked = [:] }
+        }
+        wordCards.add(linked)
+        order = .name
+        reloadAlbums()
+        let ok = cards.count - failed
+        message = failed == 0 ? "「\(title)」に \(ok) 枚のカードを作りました" : "「\(title)」に \(ok) 枚作りました（\(failed) 枚は失敗）"
     }
 
     func setColor(_ dir: Dir, hex: String) {

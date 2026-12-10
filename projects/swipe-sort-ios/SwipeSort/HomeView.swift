@@ -18,6 +18,10 @@ struct HomeView: View {
     @State private var assigningDir: Dir?
     /// ファイルから取り込む
     @State private var showImporter = false
+    /// ファイル選択で何を選ぶか（画像 / CSV）
+    @State private var pickCSV = false
+    @State private var csvCards: [WordCard] = []
+    @State private var csvTitle = ""
     @State private var importURLs: [URL] = []
     @State private var importTitle = ""
 
@@ -94,18 +98,25 @@ struct HomeView: View {
                 }
 
                 Section {
-                    Button {
-                        showImporter = true
-                    } label: {
-                        if let p = store.importing {
-                            Label("取り込み中… \(p.done) / \(p.total) 枚", systemImage: "arrow.down.circle")
-                        } else {
-                            Label("ファイルから取り込む", systemImage: "folder")
+                    if let p = store.importing {
+                        Label("取り込み中… \(p.done) / \(p.total) 枚", systemImage: "arrow.down.circle")
+                            .foregroundStyle(Color.sub)
+                    } else {
+                        Button {
+                            pickCSV = true
+                            showImporter = true
+                        } label: {
+                            Label("CSV から単語カードを作る", systemImage: "text.badge.plus")
+                        }
+                        Button {
+                            pickCSV = false
+                            showImporter = true
+                        } label: {
+                            Label("ファイルから画像を取り込む", systemImage: "folder")
                         }
                     }
-                    .disabled(store.importing != nil)
                 } footer: {
-                    Text("ファイルアプリや Google ドライブの画像を、元のファイル名のまま写真アプリのアルバムに入れます。めくる順を「名前」にすると、ファイル名の順にめくれます。")
+                    Text("CSV は「番号,英単語,意味」の形。1 行ごとにカード画像を作り、めくったときに英語 → 日本語の意味を読み上げます。画像の取り込みは、ファイルアプリや Google ドライブの画像を元のファイル名のまま写真アプリに入れます。")
                 }
 
                 Section {
@@ -134,11 +145,39 @@ struct HomeView: View {
             }
             .fullScreenCover(isPresented: $showSort) { SortView() }
             .sheet(item: $assigningDir) { d in SlotAlbumPicker(dir: d) }
-            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
-                guard case .success(let urls) = result, !urls.isEmpty else { return }
-                importURLs = urls
-                // 初期値は、ファイルが入っていたフォルダの名前
-                importTitle = urls[0].deletingLastPathComponent().lastPathComponent
+            .fileImporter(
+                isPresented: $showImporter,
+                allowedContentTypes: pickCSV ? [.commaSeparatedText, .tabSeparatedText, .plainText] : [.image],
+                allowsMultipleSelection: !pickCSV
+            ) { result in
+                guard case .success(let urls) = result, let first = urls.first else { return }
+                if pickCSV {
+                    Task {
+                        let cards = await store.readCSV(first)
+                        csvTitle = first.deletingPathExtension().lastPathComponent
+                        csvCards = cards
+                    }
+                } else {
+                    importURLs = urls
+                    // 初期値は、ファイルが入っていたフォルダの名前
+                    importTitle = first.deletingLastPathComponent().lastPathComponent
+                }
+            }
+            .alert(
+                "単語カードを作る",
+                isPresented: Binding(get: { !csvCards.isEmpty }, set: { if !$0 { csvCards = [] } })
+            ) {
+                TextField("アルバムの名前", text: $csvTitle)
+                Button("作る") {
+                    let cards = csvCards, title = csvTitle
+                    Task { await store.importWordCards(cards, albumTitle: title) }
+                }
+                .disabled(csvTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("キャンセル", role: .cancel) {}
+            } message: {
+                if let c = csvCards.first {
+                    Text("\(csvCards.count) 語のカードを作って写真アプリに保存します。\n1 行目: \(c.number) / \(c.word) / \(c.meaning)")
+                }
             }
             .alert(
                 "取り込むアルバム",
