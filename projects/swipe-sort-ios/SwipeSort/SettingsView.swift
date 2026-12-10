@@ -168,7 +168,6 @@ private struct VoicePicker: View {
 
     var body: some View {
         Picker(title, selection: $selection) {
-            Text("自動（いちばん良い声）").tag("")
             ForEach(Speaker.voices(lang), id: \.identifier) { v in
                 Text(Speaker.label(v)).tag(v.identifier)
             }

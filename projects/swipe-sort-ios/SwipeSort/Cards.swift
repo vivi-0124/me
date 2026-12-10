@@ -155,7 +155,7 @@ final class Speaker: ObservableObject {
     @Published var gap: Double { didSet { UserDefaults.standard.set(gap, forKey: Keys.gap) } }
     /// 英語を何回読むか
     @Published var repeats: Int { didSet { UserDefaults.standard.set(repeats, forKey: Keys.repeats) } }
-    /// 選んだ声の identifier。空なら自動（入っている中でいちばん質の高い声）
+    /// 選んだ声の identifier。最初は iPhone のその言語の標準の声
     @Published var enVoiceID: String { didSet { UserDefaults.standard.set(enVoiceID, forKey: Keys.enVoice) } }
     @Published var jaVoiceID: String { didSet { UserDefaults.standard.set(jaVoiceID, forKey: Keys.jaVoice) } }
 
@@ -168,8 +168,8 @@ final class Speaker: ObservableObject {
         rate = d.object(forKey: Keys.rate) as? Double ?? 0.45
         gap = d.object(forKey: Keys.gap) as? Double ?? 2
         repeats = d.object(forKey: Keys.repeats) as? Int ?? 1
-        enVoiceID = d.string(forKey: Keys.enVoice) ?? ""
-        jaVoiceID = d.string(forKey: Keys.jaVoice) ?? ""
+        enVoiceID = d.string(forKey: Keys.enVoice).flatMap { $0.isEmpty ? nil : $0 } ?? AVSpeechSynthesisVoice(language: "en-US")?.identifier ?? ""
+        jaVoiceID = d.string(forKey: Keys.jaVoice).flatMap { $0.isEmpty ? nil : $0 } ?? AVSpeechSynthesisVoice(language: "ja-JP")?.identifier ?? ""
     }
 
     func play(_ card: WordCard?) {
@@ -226,8 +226,8 @@ final class Speaker: ObservableObject {
 
     private func voice(_ lang: VoiceLang) -> AVSpeechSynthesisVoice? {
         let id = lang == .en ? enVoiceID : jaVoiceID
-        if !id.isEmpty, let v = AVSpeechSynthesisVoice(identifier: id) { return v }
-        return Speaker.bestVoice(lang == .en ? "en-US" : "ja-JP")
+        // 選んだ声が消されていたら、その言語の標準の声
+        return AVSpeechSynthesisVoice(identifier: id) ?? AVSpeechSynthesisVoice(language: lang == .en ? "en-US" : "ja-JP")
     }
 
     func replay() { play(last) }
@@ -245,13 +245,5 @@ final class Speaker: ObservableObject {
         u.rate = Float(AVSpeechUtteranceMinimumSpeechRate + (AVSpeechUtteranceMaximumSpeechRate - AVSpeechUtteranceMinimumSpeechRate) * Float(rate))
         u.preUtteranceDelay = delay
         return u
-    }
-
-    /// 端末に入っている声のうち、いちばん質の高いもの（設定アプリで「拡張」「プレミアム」を入れると良くなる）
-    private static func bestVoice(_ lang: String) -> AVSpeechSynthesisVoice? {
-        AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language == lang }
-            .max { $0.quality.rawValue < $1.quality.rawValue }
-            ?? AVSpeechSynthesisVoice(language: lang)
     }
 }
