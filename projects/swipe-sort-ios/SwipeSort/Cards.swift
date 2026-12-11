@@ -211,18 +211,8 @@ final class Speaker: ObservableObject {
             }
     }
 
-    /// 例: 「Ava（プレミアム・アメリカ）」
-    static func label(_ v: AVSpeechSynthesisVoice) -> String {
-        let q: String = switch v.quality {
-        case .premium: "プレミアム"
-        case .enhanced: "拡張"
-        default: "標準"
-        }
-        let regions = ["en-US": "アメリカ", "en-GB": "イギリス", "en-AU": "オーストラリア", "en-IN": "インド",
-                       "en-IE": "アイルランド", "en-ZA": "南アフリカ", "en-NZ": "ニュージーランド", "en-CA": "カナダ", "en-SG": "シンガポール"]
-        let r = regions[v.language].map { "・\($0)" } ?? ""
-        return "\(v.name)（\(q)\(r)）"
-    }
+    /// 一覧に出す名前。iPhone が付けた名前そのまま（例: Kyoko (拡張)）
+    static func label(_ v: AVSpeechSynthesisVoice) -> String { v.name }
 
     private func voice(_ lang: VoiceLang) -> AVSpeechSynthesisVoice? {
         let id = lang == .en ? enVoiceID : jaVoiceID
