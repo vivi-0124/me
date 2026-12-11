@@ -94,8 +94,16 @@ struct SortView: View {
         }
         .onChange(of: hot) { _, new in if new != nil { Haptics.tick() } }
         // いちばん上のカードが変わったら読み上げる（CSV から作ったカードだけ）
-        .onChange(of: store.session?.remaining.first) { _, id in speak(id) }
-        .onAppear { speak(store.session?.remaining.first) }
+        .onChange(of: store.session?.remaining.first) { _, id in
+            speak(id)
+            // 次の 2 枚の日本語を先に作っておく（VOICEVOX のとき）
+            let next = store.session?.remaining.dropFirst().prefix(2).compactMap { store.wordCards.card(for: $0) } ?? []
+            speaker.prefetch(next)
+        }
+        .onAppear {
+            speak(store.session?.remaining.first)
+            speaker.prefetch(store.session?.remaining.dropFirst().prefix(2).compactMap { store.wordCards.card(for: $0) } ?? [])
+        }
         .onDisappear { speaker.stop() }
         .onAppear { Haptics.prepare() }
         .onChange(of: store.session?.remaining.prefix(6).map { $0 } ?? []) { _, ids in prefetch(ids) }

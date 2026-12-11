@@ -2,3 +2,7 @@ xcuserdata/
 *.xcuserstate
 DerivedData/
 build/
+
+# VOICEVOX（fetch-voicevox.sh で取ってくる。大きいので git に入れない）
+Vendor/
+SwipeSort/Voicevox.bundle/

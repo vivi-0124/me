@@ -6,8 +6,32 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		5C0000000000000000000011 /* Vendor/voicevox_core.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C0000000000000000000001 /* Vendor/voicevox_core.xcframework */; };
+		5C0000000000000000000012 /* Vendor/voicevox_onnxruntime.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C0000000000000000000002 /* Vendor/voicevox_onnxruntime.xcframework */; };
+		5C0000000000000000000021 /* Vendor/voicevox_core.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5C0000000000000000000001 /* Vendor/voicevox_core.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		5C0000000000000000000022 /* Vendor/voicevox_onnxruntime.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5C0000000000000000000002 /* Vendor/voicevox_onnxruntime.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		5C0000000000000000000030 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				5C0000000000000000000021 /* Vendor/voicevox_core.xcframework in Embed Frameworks */,
+				5C0000000000000000000022 /* Vendor/voicevox_onnxruntime.xcframework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		5A0000000000000000000001 /* SwipeSort.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwipeSort.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5C0000000000000000000001 /* Vendor/voicevox_core.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = Vendor/voicevox_core.xcframework; sourceTree = "<group>"; };
+		5C0000000000000000000002 /* Vendor/voicevox_onnxruntime.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = Vendor/voicevox_onnxruntime.xcframework; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -23,6 +47,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5C0000000000000000000011 /* Vendor/voicevox_core.xcframework in Frameworks */,
+				5C0000000000000000000012 /* Vendor/voicevox_onnxruntime.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -33,6 +59,7 @@
 			isa = PBXGroup;
 			children = (
 				5A0000000000000000000002 /* SwipeSort */,
+				5C0000000000000000000040 /* Frameworks */,
 				5A0000000000000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -45,6 +72,15 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		5C0000000000000000000040 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				5C0000000000000000000001 /* Vendor/voicevox_core.xcframework */,
+				5C0000000000000000000002 /* Vendor/voicevox_onnxruntime.xcframework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -55,6 +91,7 @@
 				5A0000000000000000000008 /* Sources */,
 				5A0000000000000000000003 /* Frameworks */,
 				5A0000000000000000000009 /* Resources */,
+				5C0000000000000000000030 /* Embed Frameworks */,
 			);
 			buildRules = (
 			);

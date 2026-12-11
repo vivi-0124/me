@@ -138,7 +138,7 @@ final class WordCardStore {
 
 /// 英語 → 間 → 日本語の意味 の順に読み上げる
 @MainActor
-final class Speaker: ObservableObject {
+final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     private enum Keys {
         static let enabled = "speech.enabled"
         static let rate = "speech.rate"
@@ -157,12 +157,22 @@ final class Speaker: ObservableObject {
     @Published var repeats: Int { didSet { UserDefaults.standard.set(repeats, forKey: Keys.repeats) } }
     /// 選んだ声の identifier。最初は iPhone のその言語の標準の声
     @Published var enVoiceID: String { didSet { UserDefaults.standard.set(enVoiceID, forKey: Keys.enVoice) } }
-    @Published var jaVoiceID: String { didSet { UserDefaults.standard.set(jaVoiceID, forKey: Keys.jaVoice) } }
+    @Published var jaVoiceID: String {
+        didSet {
+            UserDefaults.standard.set(jaVoiceID, forKey: Keys.jaVoice)
+            if voicevoxStyle != nil { VoicevoxEngine.shared.warmUp() }
+        }
+    }
 
     private let synth = AVSpeechSynthesizer()
     private var last: WordCard?
+    /// VOICEVOX の日本語: 英語の最後の 1 回が読み終わったら、間を空けて鳴らす
+    private var waitingFor: ObjectIdentifier?
+    private var japanese: Task<URL?, Never>?
+    private var followUp: Task<Void, Never>?
+    private var player: AVAudioPlayer?
 
-    init() {
+    override init() {
         let d = UserDefaults.standard
         enabled = d.object(forKey: Keys.enabled) as? Bool ?? true
         rate = d.object(forKey: Keys.rate) as? Double ?? 0.45
@@ -170,28 +180,93 @@ final class Speaker: ObservableObject {
         repeats = d.object(forKey: Keys.repeats) as? Int ?? 1
         enVoiceID = d.string(forKey: Keys.enVoice).flatMap { $0.isEmpty ? nil : $0 } ?? AVSpeechSynthesisVoice(language: "en-US")?.identifier ?? ""
         jaVoiceID = d.string(forKey: Keys.jaVoice).flatMap { $0.isEmpty ? nil : $0 } ?? AVSpeechSynthesisVoice(language: "ja-JP")?.identifier ?? ""
+        super.init()
+        synth.delegate = self
+        if voicevoxStyle != nil { VoicevoxEngine.shared.warmUp() }
+    }
+
+    /// 日本語に VOICEVOX を選んでいるとき、その声
+    private var voicevoxStyle: VoicevoxEngine.Style? { VoicevoxEngine.style(forVoiceID: jaVoiceID) }
+    /// 日本語の速さ（VOICEVOX の speedScale）。英語の速さと同じ割合にする
+    private var voicevoxSpeed: Double { rate / 0.45 }
+
+    private func activateSession() {
+        // マナーモードでも鳴らす。ほかの音楽は小さくする
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+    }
+
+    private static func spokenText(_ text: String) -> String {
+        // 「～を許可する」「as if ～」の ～ を「から」などと読まないように、読み上げるときだけ外す
+        text.replacingOccurrences(of: "[～〜~]", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// 次に出るカードの日本語を先に作っておく（VOICEVOX のとき）
+    func prefetch(_ cards: [WordCard]) {
+        guard enabled, let style = voicevoxStyle else { return }
+        let speed = voicevoxSpeed
+        let texts = cards.map { Speaker.spokenText($0.meaning) }.filter { !$0.isEmpty }
+        Task.detached(priority: .utility) {
+            for t in texts { _ = try? await VoicevoxEngine.shared.wav(t, style: style.id, speed: speed) }
+        }
     }
 
     func play(_ card: WordCard?) {
         stop()
         last = card
         guard enabled, let card else { return }
-        // マナーモードでも鳴らす。ほかの音楽は小さくする
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
+        activateSession()
+        var lastEnglish: AVSpeechUtterance?
         for i in 0..<max(1, repeats) {
-            synth.speak(utterance(card.word, voice: voice(.en), delay: i == 0 ? 0.15 : 0.6))
+            let u = utterance(card.word, voice: voice(.en), delay: i == 0 ? 0.15 : 0.6)
+            synth.speak(u)
+            lastEnglish = u
         }
-        if !card.meaning.isEmpty {
+        let meaning = Speaker.spokenText(card.meaning)
+        guard !meaning.isEmpty else { return }
+        if let style = voicevoxStyle {
+            // 英語を読んでいる間に日本語の音声を作り始める
+            let speed = voicevoxSpeed
+            japanese = Task.detached { try? await VoicevoxEngine.shared.wav(meaning, style: style.id, speed: speed) }
+            waitingFor = lastEnglish.map(ObjectIdentifier.init)
+        } else {
             synth.speak(utterance(card.meaning, voice: voice(.ja), delay: gap))
         }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor in self.englishFinished(id) }
+    }
+
+    private func englishFinished(_ id: ObjectIdentifier) {
+        guard id == waitingFor, let japanese else { return }
+        waitingFor = nil
+        let gap = self.gap
+        followUp = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(gap))
+            guard !Task.isCancelled, let url = await japanese.value, !Task.isCancelled else { return }
+            self?.playFile(url)
+        }
+    }
+
+    private func playFile(_ url: URL) {
+        player = try? AVAudioPlayer(contentsOf: url)
+        player?.play()
     }
 
     /// 設定で声を選んだときの試し聞き（読み上げがオフでも鳴らす）
     func preview(_ lang: VoiceLang) {
         stop()
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
+        activateSession()
+        if lang == .ja, let style = voicevoxStyle {
+            let speed = voicevoxSpeed
+            followUp = Task { [weak self] in
+                guard let url = try? await VoicevoxEngine.shared.wav("かどうか。よく考える。", style: style.id, speed: speed), !Task.isCancelled else { return }
+                self?.playFile(url)
+            }
+            return
+        }
         synth.speak(utterance(lang == .en ? "whether. The weather is nice today." : "〜かどうか", voice: voice(lang), delay: 0.1))
     }
 
@@ -223,13 +298,15 @@ final class Speaker: ObservableObject {
     func replay() { play(last) }
 
     func stop() {
+        waitingFor = nil
+        japanese?.cancel(); japanese = nil
+        followUp?.cancel(); followUp = nil
+        player?.stop(); player = nil
         if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
     }
 
     private func utterance(_ text: String, voice: AVSpeechSynthesisVoice?, delay: Double) -> AVSpeechUtterance {
-        // 「～を許可する」「as if ～」の ～ を「から」などと読まないように、読み上げるときだけ外す
-        let spoken = text.replacingOccurrences(of: "[～〜~]", with: " ", options: .regularExpression)
-        let u = AVSpeechUtterance(string: spoken)
+        let u = AVSpeechUtterance(string: Speaker.spokenText(text))
         u.voice = voice
         // AVSpeechUtterance の速さは 0〜1 の範囲で、ふつうは 0.5
         u.rate = Float(AVSpeechUtteranceMinimumSpeechRate + (AVSpeechUtteranceMaximumSpeechRate - AVSpeechUtteranceMinimumSpeechRate) * Float(rate))

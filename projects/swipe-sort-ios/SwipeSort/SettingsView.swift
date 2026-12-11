@@ -149,7 +149,7 @@ private struct SpeechSection: View {
         } header: {
             Text("読み上げ（CSV から作ったカード）")
         } footer: {
-            Text("カードをめくると、英語 → 間 → 日本語の意味 の順に読みます。カードをタップすると、もう一度読みます。声を選ぶと試しに読みます。声を増やすには、設定アプリ → アクセシビリティ → リーダーと読み上げ で「拡張」や「プレミアム」の声をダウンロードしてください。")
+            Text("カードをめくると、英語 → 間 → 日本語の意味 の順に読みます。カードをタップすると、もう一度読みます。声を選ぶと試しに読みます。iPhone の声を増やすには、設定アプリ → アクセシビリティ → リーダーと読み上げ で「拡張」や「プレミアム」の声をダウンロードしてください。\n\n\(VoicevoxEngine.credit)")
         }
     }
 
@@ -168,11 +168,24 @@ private struct VoicePicker: View {
 
     var body: some View {
         Picker(title, selection: $selection) {
-            ForEach(Speaker.voices(lang), id: \.identifier) { v in
-                Text(Speaker.label(v)).tag(v.identifier)
+            if lang == .ja && VoicevoxEngine.isAvailable {
+                Section("VOICEVOX") {
+                    ForEach(VoicevoxEngine.styles) { s in
+                        Text(s.label).tag(s.voiceID)
+                    }
+                }
+                Section("iPhone の声") { systemVoices }
+            } else {
+                systemVoices
             }
         }
         .pickerStyle(.navigationLink)
         .onChange(of: selection) { _, _ in speaker.preview(lang) }
+    }
+
+    private var systemVoices: some View {
+        ForEach(Speaker.voices(lang), id: \.identifier) { v in
+            Text(Speaker.label(v)).tag(v.identifier)
+        }
     }
 }
