@@ -5,18 +5,38 @@ import SwiftUI
 struct SwipeSortApp: App {
     @StateObject private var store = Store()
     @StateObject private var speaker = Speaker()
+    @StateObject private var library = WordLibrary()
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            MainTabs()
                 .environmentObject(store)
                 .environmentObject(speaker)
+                .environmentObject(library)
                 .preferredColorScheme(.dark)
                 .tint(.white)
         }
     }
 }
 
+/// 下のタブで、単語帳と写真を切り替える
+struct MainTabs: View {
+    @AppStorage("tab.v1") private var tab = "words"
+
+    var body: some View {
+        TabView(selection: $tab) {
+            WordHomeView()
+                .tabItem { Label("単語帳", systemImage: "character.book.closed") }
+                .tag("words")
+            RootView()
+                .tabItem { Label("写真", systemImage: "photo.on.rectangle") }
+                .tag("photos")
+        }
+        .toast()
+    }
+}
+
+/// 写真のタブ。写真へのアクセスを確かめてからアルバムを出す
 struct RootView: View {
     @EnvironmentObject private var store: Store
     @Environment(\.scenePhase) private var scenePhase
@@ -43,7 +63,6 @@ struct RootView: View {
             // 設定アプリで許可を変えて戻ってきたとき
             if phase == .active, !store.ready { Task { await store.setup() } }
         }
-        .toast()
     }
 }
 
@@ -147,10 +166,12 @@ struct PressStyle: ButtonStyle {
 
 private struct ToastModifier: ViewModifier {
     @EnvironmentObject private var store: Store
+    @EnvironmentObject private var lib: WordLibrary
 
     func body(content: Content) -> some View {
-        content.overlay(alignment: .top) {
-            if let msg = store.message {
+        let message = store.message ?? lib.message
+        return content.overlay(alignment: .top) {
+            if let msg = message {
                 Text(msg)
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Color.bg)
@@ -161,11 +182,11 @@ private struct ToastModifier: ViewModifier {
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .task(id: msg) {
                         try? await Task.sleep(for: .seconds(2))
-                        withAnimation { store.message = nil }
+                        withAnimation { store.message = nil; lib.message = nil }
                     }
             }
         }
-        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: store.message)
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: message)
     }
 }
 

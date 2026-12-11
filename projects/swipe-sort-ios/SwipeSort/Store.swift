@@ -313,7 +313,7 @@ final class Store: NSObject, ObservableObject {
     }
 
     /// iCloud や Google ドライブのファイルはまだ手元にないことがあるので、ファイルコーディネータで読む（必要ならダウンロードされる）
-    nonisolated private static func readFile(_ url: URL) async throws -> Data {
+    nonisolated static func readFile(_ url: URL) async throws -> Data {
         try await Task.detached {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -345,57 +345,6 @@ final class Store: NSObject, ObservableObject {
             }
         }
         return box.value
-    }
-
-    // MARK: - CSV から単語カードを作る
-
-    func readCSV(_ url: URL) async -> [WordCard] {
-        guard let data = try? await Store.readFile(url) else {
-            message = "CSV を読めませんでした"
-            return []
-        }
-        let cards = WordCSV.parse(data)
-        if cards.isEmpty { message = "CSV に単語がありませんでした（番号,英単語,意味 の形）" }
-        return cards
-    }
-
-    /// 1 行ごとにカード画像を作って写真アプリのアルバムに保存し、英単語と意味を紐付ける（読み上げ用）
-    func importWordCards(_ cards: [WordCard], albumTitle raw: String) async {
-        let title = raw.trimmingCharacters(in: .whitespaces)
-        guard !title.isEmpty, !cards.isEmpty, importing == nil else { return }
-        importing = (0, cards.count)
-        defer { importing = nil }
-        let albumID: String
-        do {
-            if let existing = findRegularAlbum(titled: title) {
-                albumID = existing.localIdentifier
-            } else {
-                albumID = try await createAlbum(title: title)
-            }
-        } catch {
-            message = "アルバムを作れませんでした"
-            return
-        }
-        var linked: [String: WordCard] = [:]
-        var failed = 0
-        for (i, card) in cards.enumerated() {
-            do {
-                let jpeg = await Task.detached { CardRenderer.jpeg(for: card) }.value
-                guard let jpeg else { throw CocoaError(.fileWriteUnknown) }
-                if let id = try await Store.saveToAlbum(data: jpeg, filename: CardRenderer.filename(for: card), albumID: albumID) {
-                    linked[id] = card
-                }
-            } catch {
-                failed += 1
-            }
-            importing = (i + 1, cards.count)
-            if linked.count >= 20 { wordCards.add(linked); linked = [:] }
-        }
-        wordCards.add(linked)
-        order = .name
-        reloadAlbums()
-        let ok = cards.count - failed
-        message = failed == 0 ? "「\(title)」に \(ok) 枚のカードを作りました" : "「\(title)」に \(ok) 枚作りました（\(failed) 枚は失敗）"
     }
 
     func setColor(_ dir: Dir, hex: String) {

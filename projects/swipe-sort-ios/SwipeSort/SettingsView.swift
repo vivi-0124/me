@@ -1,23 +1,27 @@
 import SwiftUI
 
 struct SettingsView: View {
+    /// false のときは読み上げの設定だけ出す（単語帳から開いたとき）
+    var photos = true
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Form {
-                ForEach(Dir.allCases) { d in
-                    SlotSection(dir: d)
+                if photos {
+                    ForEach(Dir.allCases) { d in
+                        SlotSection(dir: d)
+                    }
                 }
                 SpeechSection()
-                Section {
+                if photos { Section {
                     Button("写真へのアクセス設定を開く") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                     }
                 } footer: {
                     Text("スワイプすると、写真を仕分け元のアルバムから外して、仕分け先のアルバムに入れます。写真そのものは消しません。")
-                }
+                } }
             }
             .navigationTitle("設定")
             .navigationBarTitleDisplayMode(.inline)
@@ -127,7 +131,8 @@ private struct SpeechSection: View {
                 }
                 Slider(value: $speaker.rate, in: 0.2...0.7, step: 0.05)
             }
-            Stepper(value: $speaker.gap, in: 0...10, step: 0.5) {
+            // 0.1 秒きざみ。足し算の誤差（0.30000000000000004 など）が残らないように丸める
+            Stepper(value: Binding(get: { speaker.gap }, set: { speaker.gap = ($0 * 10).rounded() / 10 }), in: 0...10, step: 0.1) {
                 HStack {
                     Text("英語から日本語までの間")
                     Spacer()

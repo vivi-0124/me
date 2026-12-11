@@ -62,52 +62,6 @@ enum WordCSV {
     }
 }
 
-// MARK: - カード画像
-
-enum CardRenderer {
-    /// スマホの画面に合う縦長（9:16）
-    static let size = CGSize(width: 1080, height: 1920)
-
-    /// 暗い赤の背景、真ん中の明るい帯に英単語、帯の右上に番号
-    static func jpeg(for card: WordCard) -> Data? {
-        let f = UIGraphicsImageRendererFormat()
-        f.scale = 1
-        let img = UIGraphicsImageRenderer(size: size, format: f).image { ctx in
-            UIColor(red: 0.64, green: 0.14, blue: 0.10, alpha: 1).setFill()
-            ctx.fill(CGRect(origin: .zero, size: size))
-            let band = CGRect(x: 0, y: size.height * 0.34, width: size.width, height: size.height * 0.32)
-            UIColor(red: 0.83, green: 0.42, blue: 0.38, alpha: 1).setFill()
-            ctx.fill(band)
-
-            // 英単語。長い単語は幅に収まるまで小さくする
-            var fontSize: CGFloat = 190
-            var attrs: [NSAttributedString.Key: Any] = [:]
-            var textSize = CGSize.zero
-            repeat {
-                attrs = [.font: UIFont.systemFont(ofSize: fontSize, weight: .heavy), .foregroundColor: UIColor.white]
-                textSize = (card.word as NSString).size(withAttributes: attrs)
-                fontSize -= 6
-            } while textSize.width > size.width * 0.86 && fontSize > 40
-            (card.word as NSString).draw(at: CGPoint(x: (size.width - textSize.width) / 2, y: band.midY - textSize.height / 2), withAttributes: attrs)
-
-            if !card.number.isEmpty {
-                let nAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 64, weight: .bold), .foregroundColor: UIColor.white]
-                let nSize = (card.number as NSString).size(withAttributes: nAttrs)
-                (card.number as NSString).draw(at: CGPoint(x: size.width - nSize.width - 56, y: band.minY + 36), withAttributes: nAttrs)
-            }
-        }
-        return img.jpegData(compressionQuality: 0.9)
-    }
-
-    /// 写真アプリに残すファイル名。めくる順「名前」で番号順になる
-    static func filename(for card: WordCard) -> String {
-        let bad = CharacterSet(charactersIn: "/\\:?%*|\"<>")
-        let clean = { (s: String) in s.components(separatedBy: bad).joined().trimmingCharacters(in: .whitespaces) }
-        let base = [clean(card.number), clean(card.word)].filter { !$0.isEmpty }.joined(separator: "_")
-        return (base.isEmpty ? "card" : base) + ".jpg"
-    }
-}
-
 // MARK: - 紐付けの保存
 
 /// 写真（localIdentifier）→ 単語カード。Application Support の JSON に保存する。

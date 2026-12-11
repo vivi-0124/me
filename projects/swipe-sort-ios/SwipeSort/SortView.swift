@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// カードをスワイプして仕分ける画面
-struct SortView: View {
-    @EnvironmentObject private var store: Store
+struct SortView<B: SortBackend>: View {
+    @ObservedObject var store: B
     @EnvironmentObject private var speaker: Speaker
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
@@ -56,7 +56,7 @@ struct SortView: View {
                 ZStack {
                     if let s = store.session {
                         if s.isFinished {
-                            DoneView(session: s) { start(albumID: $0) } close: { dismiss() }
+                            DoneView(store: store, session: s) { start(albumID: $0) } close: { dismiss() }
                                 .transition(.scale(scale: 0.85).combined(with: .opacity))
                         } else {
                             cards(s)
@@ -64,7 +64,7 @@ struct SortView: View {
                         }
                     }
                     ForEach(flying) { f in
-                        CardView(assetID: f.assetID, size: cardSize)
+                        store.cardView(f.assetID, size: cardSize)
                             .scaleEffect(f.scale)
                             .rotationEffect(.degrees(f.rotation))
                             .offset(f.offset)
@@ -97,19 +97,19 @@ struct SortView: View {
         .onChange(of: store.session?.remaining.first) { _, id in
             speak(id)
             // 次の 2 枚の日本語を先に作っておく（VOICEVOX のとき）
-            let next = store.session?.remaining.dropFirst().prefix(2).compactMap { store.wordCards.card(for: $0) } ?? []
+            let next = store.session?.remaining.dropFirst().prefix(2).compactMap { store.wordCard(for: $0) } ?? []
             speaker.prefetch(next)
         }
         .onAppear {
             speak(store.session?.remaining.first)
-            speaker.prefetch(store.session?.remaining.dropFirst().prefix(2).compactMap { store.wordCards.card(for: $0) } ?? [])
+            speaker.prefetch(store.session?.remaining.dropFirst().prefix(2).compactMap { store.wordCard(for: $0) } ?? [])
         }
         .onDisappear { speaker.stop() }
         .onAppear { Haptics.prepare() }
         .onChange(of: store.session?.remaining.prefix(6).map { $0 } ?? []) { _, ids in prefetch(ids) }
         .onChange(of: stage) { _, _ in prefetch(store.session?.remaining.prefix(6).map { $0 } ?? []) }
         .sheet(item: $choosingDown) { a in
-            DownPicker(source: a) { downID in
+            DownPicker(source: a, candidates: store.downCandidates(for: a.id), unit: store.unit, noun: store.sourceNoun) { downID in
                 choosingDown = nil
                 start(albumID: a.id, downID: downID)
             }
@@ -137,7 +137,7 @@ struct SortView: View {
             if let s = store.session {
                 VStack(spacing: 2) {
                     Text(s.sourceTitle).font(.subheadline.weight(.bold)).lineLimit(1)
-                    Text("残り \(s.remaining.count) / \(s.total) 枚")
+                    Text("残り \(s.remaining.count) / \(s.total) \(store.unit)")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(Color.sub)
                         .contentTransition(.numericText())
@@ -152,11 +152,11 @@ struct SortView: View {
     }
 
     private var currentWord: WordCard? {
-        store.session?.remaining.first.flatMap { store.wordCards.card(for: $0) }
+        store.session?.remaining.first.flatMap { store.wordCard(for: $0) }
     }
 
     private func speak(_ assetID: String?) {
-        let card = assetID.flatMap { store.wordCards.card(for: $0) }
+        let card = assetID.flatMap { store.wordCard(for: $0) }
         if card == nil { speaker.stop() } else { speaker.play(card) }
     }
 
@@ -197,7 +197,7 @@ struct SortView: View {
         return ForEach(Array(s.remaining.prefix(3).enumerated()), id: \.element) { i, id in
             let top = i == 0
             let depth = top ? 0 : CGFloat(i) - k
-            CardView(assetID: id, size: cardSize)
+            store.cardView(id, size: cardSize)
                 .overlay { if top { feedback } }
                 .brightness(top ? 0 : -0.25 * Double(depth))
                 .scaleEffect(top ? lift : 1 - 0.055 * depth)
@@ -445,7 +445,7 @@ struct SortView: View {
 
     private func start(albumID: String) {
         // 固定アルバムを仕分け元にするときは、下の行き先を先に選ぶ
-        if store.isFixed(albumID), let a = store.albums.first(where: { $0.id == albumID }) {
+        if store.needsDownChoice(albumID), let a = store.source(albumID) {
             choosingDown = a
             return
         }
@@ -466,19 +466,19 @@ struct SortView: View {
 }
 
 /// 全部仕分けたあとの画面
-private struct DoneView: View {
+private struct DoneView<B: SortBackend>: View {
+    @ObservedObject var store: B
     let session: SessionState
     let next: (String) -> Void
     let close: () -> Void
-    @EnvironmentObject private var store: Store
 
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
-                Text(session.total == 0 ? "写真がありません" : "ぜんぶ仕分けた 🎉")
+                Text(session.total == 0 ? (store.unit == "語" ? "カードがありません" : "写真がありません") : "ぜんぶ仕分けた 🎉")
                     .font(.system(size: 28, weight: .heavy))
                     .padding(.top, 24)
-                Text("「\(session.sourceTitle)」の \(session.total) 枚")
+                Text("「\(session.sourceTitle)」の \(session.total) \(store.unit)")
                     .font(.subheadline)
                     .foregroundStyle(Color.sub)
 
@@ -505,12 +505,12 @@ private struct DoneView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("次に仕分けるアルバム")
+                    Text("次に仕分ける\(store.sourceNoun)")
                         .font(.headline)
                     ForEach(Dir.allCases) { d in
-                        if let a = store.album(for: d) {
+                        if let a = store.source(for: d) {
                             Button { next(a.id) } label: {
-                                AlbumRow(title: a.title, count: a.count, color: store.color(for: d), badge: d.arrow)
+                                AlbumRow(title: a.title, count: a.count, color: store.color(for: d), badge: d.arrow, unit: store.unit)
                                     .padding(12)
                                     .background(RoundedRectangle(cornerRadius: 16).fill(Color.panel))
                             }
@@ -522,7 +522,7 @@ private struct DoneView: View {
                 }
                 .padding(.top, 8)
 
-                Button("アルバム一覧に戻る", action: close)
+                Button("\(store.sourceNoun)の一覧に戻る", action: close)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.sub)
                     .padding(.top, 6)
