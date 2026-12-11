@@ -17,6 +17,8 @@ struct WordHomeView: View {
     @State private var renaming: WordBox?
     @State private var deleting: WordBox?
     @State private var movingAll: WordBox?
+    /// 長押しメニューから: 新しい箱を作って割り当てる方向
+    @State private var creatingFor: Dir?
     @State private var nameText = ""
 
     var body: some View {
@@ -119,6 +121,20 @@ struct WordHomeView: View {
                 Button("キャンセル", role: .cancel) {}
             }
             .alert(
+                "新しい箱を作って割り当てる",
+                isPresented: Binding(get: { creatingFor != nil }, set: { if !$0 { creatingFor = nil } }),
+                presenting: creatingFor
+            ) { d in
+                TextField("箱の名前", text: $nameText)
+                Button("作る") {
+                    if let id = lib.createBox(nameText) { withAnimation { lib.assign(d, boxID: id) } }
+                }
+                .disabled(nameText.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("キャンセル", role: .cancel) {}
+            } message: { d in
+                Text("新しい空の箱を作り、\(d.label)方向に割り当てます。いまの「\(lib.title(for: d))」は「ほかの箱」に移ります。")
+            }
+            .alert(
                 "名前を変える",
                 isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
                 presenting: renaming
@@ -168,6 +184,12 @@ struct WordHomeView: View {
                         .disabled(lib.slots[d.rawValue] == b.id)
                 }
             } label: { Label("方向に割り当てる", systemImage: "arrow.up.and.down.and.arrow.left.and.right") }
+            if let d = lib.dir(ofBox: b.id) {
+                Button {
+                    nameText = ""
+                    creatingFor = d
+                } label: { Label("新しい箱を作って割り当てる", systemImage: "plus.square.on.square") }
+            }
             Button { movingAll = b } label: { Label("中身を全部ほかの箱へ", systemImage: "tray.and.arrow.up") }
                 .disabled(b.cards.isEmpty)
             if lib.dir(ofBox: b.id) == nil {
